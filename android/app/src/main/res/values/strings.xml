@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Textos de la parte nativa (el nombre de la app NO va aquí: sale de lib/config/app_info.dart). -->
+<resources>
+    <string name="widget_dia_nombre">Mi día</string>
+    <string name="widget_dia_descripcion">Tu clase de ahora o el plan de esta noche, lo siguiente, el Pomodoro y tus hábitos de hoy.</string>
+    <string name="widget_horario_nombre">Hoy</string>
+    <string name="widget_horario_descripcion">Tu día: las clases que quedan, con hora y aula, y lo que tienes que llevar hecho.</string>
+    <string name="widget_habitos_nombre">Hábitos de hoy</string>
+    <string name="widget_habitos_descripcion">Tus hábitos de hoy: márcalos con un toque, sin abrir la app.</string>
+    <string name="widget_un_habito_nombre">Un hábito</string>
+    <string name="widget_un_habito_descripcion">Elige un hábito y márcalo con un toque desde la pantalla de inicio.</string>
+    <string name="widget_manana_nombre">Mañana</string>
+    <string name="widget_tareas_nombre">Tareas</string>
+    <string name="widget_tareas_descripcion">Lo que tienes pendiente: márcalo con un toque o apunta otra con el +.</string>
+    <string name="widget_tiempo_nombre">Tiempo</string>
+    <string name="widget_tiempo_descripcion">El tiempo de donde estás (Open-Meteo, con tu ubicación aproximada).</string>
+    <string name="widget_alarma_nombre">Alarma</string>
+    <string name="widget_alarma_descripcion">Tu próxima alarma; al tocarla abre el Reloj.</string>
+    <string name="widget_manana_descripcion">Con qué empiezas mañana y lo que tienes que llevar hecho.</string>
+    <string name="widget_cuenta_nombre">Cuenta atrás</string>
+    <string name="widget_cuenta_descripcion">Los días que faltan para la EBAU (o tu cuenta atrás) en grande.</string>
+    <string name="widget_examen_nombre">Próximo examen</string>
+    <string name="widget_examen_descripcion">Cuántos días faltan para tu próximo examen o entrega.</string>
+    <string name="widget_pomodoro_nombre">Pomodoro</string>
+    <string name="widget_pomodoro_descripcion">Tócalo para abrir el temporizador de concentración.</string>
+</resources>

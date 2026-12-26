@@ -1,0 +1,57 @@
+# Compila Glaux para Mac y para iPhone/iPad en un Mac de GitHub (gratis).
+#
+# Se lanza a mano (pestaña Actions › "Glaux para Apple" › Run workflow) o al
+# subir una etiqueta vN.N.N. Al terminar, los archivos están en "Artifacts":
+#  - Glaux-macOS.zip: la app de Mac (primera vez: clic derecho › Abrir).
+#  - Glaux-iOS.ipa: sin firmar; se instala con Sideloadly y una cuenta de Apple.
+name: Glaux para Apple
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+concurrency:
+  group: apple
+  cancel-in-progress: true
+
+jobs:
+  compilar:
+    runs-on: macos-15
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.7'
+          channel: stable
+          cache: true
+
+      - name: Paquetes
+        run: flutter pub get
+
+      - name: App de Mac
+        run: |
+          flutter build macos --release
+          cd build/macos/Build/Products/Release
+          ditto -c -k --sequesterRsrc --keepParent Glaux.app "$GITHUB_WORKSPACE/Glaux-macOS.zip"
+
+      - name: App de iPhone y iPad (sin firmar)
+        if: always()
+        run: |
+          flutter build ios --release --no-codesign
+          mkdir -p Payload
+          cp -R build/ios/iphoneos/Runner.app Payload/
+          zip -qry Glaux-iOS.ipa Payload
+
+      - name: Guardar los archivos
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Glaux-Apple
+          path: |
+            Glaux-macOS.zip
+            Glaux-iOS.ipa
+          if-no-files-found: warn
+          retention-days: 30

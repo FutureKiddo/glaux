@@ -1,0 +1,367 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Para volver a programar el cambio de icono después de reiniciar el móvil. -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+    <!-- Sincronizar aparatos por la Wi-Fi de casa (lib/datos/sincronizacion.dart). -->
+    <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Solo para el widget del tiempo (se pide al tocarlo): ubicación aproximada, nunca en segundo plano. -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
+    <!-- Sincronización automática: oír a los otros aparatos por la Wi-Fi (lib/datos/sinc_automatica.dart). -->
+    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE"/>
+    <!-- Avisos de exámenes, hábitos y del Pomodoro a su hora exacta.
+         USE_EXACT_ALARM es para apps de calendario y temporizador (Android 13+);
+         en Android 12 se usa SCHEDULE_EXACT_ALARM. -->
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM"/>
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32"/>
+    <!-- "No molestar" durante el Pomodoro (lo concede el usuario en Ajustes de Android). -->
+    <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY"/>
+    <!-- La alarma del Pomodoro sale a pantalla completa con el móvil bloqueado,
+         como un despertador (lib/core/avisos.dart). -->
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT"/>
+    <!-- Y suena aunque el móvil esté en silencio: la app pone el tono de alarma
+         mientras dura (AlarmaPomodoro.kt). -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SYSTEM_EXEMPTED"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"/>
+    <uses-permission android:name="android.permission.VIBRATE"/>
+    <uses-permission android:name="android.permission.WAKE_LOCK"/>
+    <!-- La mudanza de la Glaux de antes (com.nocheconfy.app_estudios) a la nueva (com.nocheconfy.glaux):
+         solo una app firmada con la misma clave puede abrir el puente (mudanza/PuenteMudanza.kt).
+         Lo declaran las dos versiones (misma firma, así que Android lo permite). -->
+    <permission
+        android:name="com.nocheconfy.glaux.permission.MIGRAR"
+        android:protectionLevel="signature" />
+    <uses-permission android:name="com.nocheconfy.glaux.permission.MIGRAR"/>
+    <!-- El botón «Desinstalar la Glaux de antes» (abre la pregunta de Android; no desinstala sola). -->
+    <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES"/>
+    <!-- label: el nombre viene de lib/config/app_info.dart (ver app/build.gradle.kts).
+         allowBackup="false": los datos no se suben a la copia de Google; se quedan
+         solo en el móvil (la copia la haces tú desde Ajustes, fase 7). -->
+    <application
+        android:usesCleartextTraffic="true"
+        android:label="@string/app_name"
+        android:name="${applicationName}"
+        android:icon="@mipmap/ic_launcher"
+        android:allowBackup="false">
+        <!-- Para compartir imágenes (boletín, horario...) con otras apps. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.archivos"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/rutas_compartir" />
+        </provider>
+        <!-- El puente de la mudanza: solo encendido en la Glaux de antes, versión puente 2.2.1
+             (compilada con -Ppuente=true, ver app/build.gradle.kts). -->
+        <provider
+            android:name=".mudanza.PuenteMudanza"
+            android:authorities="${applicationId}.puente"
+            android:enabled="${puente}"
+            android:exported="true"
+            android:permission="com.nocheconfy.glaux.permission.MIGRAR" />
+        <!-- Tras traer los datos, la app se reinicia desde otro proceso (mudanza/MudanzaGlaux.kt). -->
+        <activity
+            android:name=".mudanza.ReinicioActivity"
+            android:process=":reinicio"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:theme="@android:style/Theme.NoDisplay" />
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:launchMode="singleTop"
+            android:taskAffinity=""
+            android:theme="@style/LaunchTheme"
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode"
+            android:hardwareAccelerated="true"
+            android:windowSoftInputMode="adjustResize">
+            <!-- Specifies an Android theme to apply to this Activity as soon as
+                 the Android process has started. This theme is visible to the user
+                 while the Flutter UI initializes. After that, this theme continues
+                 to determine the Window background behind the Flutter UI. -->
+            <meta-data
+              android:name="io.flutter.embedding.android.NormalTheme"
+              android:resource="@style/NormalTheme"
+              />
+            <!-- Los widgets abren la app con enlaces (glaux://pomodoro...). Sin esto,
+                 Flutter trata cada enlace como "abrir la portada otra vez" y apila
+                 la app encima de sí misma. Los enlaces los gestiona navegacion.dart. -->
+            <meta-data android:name="flutter_deeplinking_enabled" android:value="false" />
+            <!-- Sin "LAUNCHER" aquí: el icono del cajón de apps lo pone el alias
+                 Lanzador_glaux de abajo. En la versión de pruebas lo añade
+                 src/debug/AndroidManifest.xml. -->
+        </activity>
+
+        <!-- Lanzador intermedio invisible: los iconos abren esto, que abre MainActivity
+             en su propia tarea. Así cambiar de icono no cierra la app. Tiene que ir
+             antes de los activity-alias que apuntan a él. -->
+        <activity
+            android:name=".LanzadorActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:theme="@android:style/Theme.NoDisplay" />
+
+        <!-- "Compartir → Glaux" desde otras apps (p. ej. un mensaje de WhatsApp):
+             abre "Pegar recordatorios" con el texto. -->
+        <activity
+            android:name=".CompartirActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:icon="@mipmap/ic_launcher"
+            android:theme="@android:style/Theme.NoDisplay">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+            <!-- Archivos para Apuntes (PDF del profesorado, fotos, documentos...). -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="application/*" />
+                <data android:mimeType="image/*" />
+                <data android:mimeType="audio/*" />
+                <data android:mimeType="video/*" />
+            </intent-filter>
+            <!-- "Abrir con Glaux" un PDF desde el gestor de archivos o WhatsApp. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" />
+                <data android:scheme="file" />
+                <data android:mimeType="application/pdf" />
+            </intent-filter>
+        </activity>
+        <!-- El icono de Glaux (el búho). Es un alias nuevo: los de Lucero (luna/sol en
+             cada color) ya no existen, así que este es el único y siempre está activo.
+             En la versión de pruebas lo pone src/debug/AndroidManifest.xml en MainActivity. -->
+        <activity-alias
+            android:name=".Lanzador_glaux"
+            android:targetActivity=".LanzadorActivity"
+            android:icon="@mipmap/ic_launcher"
+            android:enabled="${iconoDinamico}"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <!-- Cambia el icono al amanecer y al anochecer aunque la app esté cerrada,
+             y vuelve a programarlo tras reiniciar el móvil o actualizar la app. -->
+        <receiver
+            android:name=".CambioIconoReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED"/>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
+                <action android:name="android.intent.action.TIME_SET"/>
+                <action android:name="android.intent.action.TIMEZONE_CHANGED"/>
+            </intent-filter>
+        </receiver>
+        <!-- Widgets de la pantalla de inicio (android/.../widgets/). Desde la 1.19.1 solo se ofrecen
+             cuatro (Hoy, Tareas, Tiempo y Alarma, los del diseño del móvil); el resto sigue en el
+             código con android:enabled="false" por si se quieren recuperar. -->
+        <receiver
+            android:name=".widgets.ReceptorWidgetDia"
+            android:enabled="false"
+            android:label="@string/widget_dia_nombre"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_dia" />
+        </receiver>
+        <receiver
+            android:name=".widgets.ReceptorWidgetHorario"
+            android:label="@string/widget_horario_nombre"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_horario" />
+        </receiver>
+        <receiver
+            android:name=".widgets.ReceptorWidgetHabitos"
+            android:enabled="false"
+            android:label="@string/widget_habitos_nombre"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_habitos" />
+        </receiver>
+        <receiver
+            android:name=".widgets.ReceptorWidgetUnHabito"
+            android:enabled="false"
+            android:label="@string/widget_un_habito_nombre"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_un_habito" />
+        </receiver>
+        <!-- Elegir el hábito del widget de un solo hábito (un diálogo sobre la pantalla de inicio). -->
+        <activity
+            android:name=".widgets.ConfigurarHabitoActivity"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
+        <receiver
+            android:name=".widgets.ReceptorWidgetManana"
+            android:enabled="false"
+            android:label="@string/widget_manana_nombre"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_manana" />
+        </receiver>
+        <receiver
+            android:name=".widgets.ReceptorWidgetCuenta"
+            android:enabled="false"
+            android:label="@string/widget_cuenta_nombre"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_cuenta" />
+        </receiver>
+        <receiver
+            android:name=".widgets.ReceptorWidgetExamen"
+            android:enabled="false"
+            android:label="@string/widget_examen_nombre"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_examen" />
+        </receiver>
+        <receiver
+            android:name=".widgets.ReceptorWidgetPomodoro"
+            android:enabled="false"
+            android:label="@string/widget_pomodoro_nombre"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_pomodoro" />
+        </receiver>
+        <receiver
+            android:name=".widgets.ReceptorWidgetTareas"
+            android:label="@string/widget_tareas_nombre"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_tareas" />
+        </receiver>
+        <receiver
+            android:name=".widgets.ReceptorWidgetTiempo"
+            android:label="@string/widget_tiempo_nombre"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_tiempo" />
+        </receiver>
+        <receiver
+            android:name=".widgets.ReceptorWidgetAlarma"
+            android:label="@string/widget_alarma_nombre"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_alarma" />
+        </receiver>
+        <!-- Cambió la próxima alarma del móvil: se redibuja el widget de la alarma. -->
+        <receiver android:name=".widgets.ReceptorCambioAlarma" android:exported="false">
+            <intent-filter>
+                <action android:name="android.app.action.NEXT_ALARM_CLOCK_CHANGED" />
+            </intent-filter>
+        </receiver>
+        <!-- Baja el tiempo (Open-Meteo) para su widget. -->
+        <receiver android:name=".widgets.TiempoReceiver" android:exported="false" />
+
+        <!-- Elysium Móvil dibuja los widgets de la familia: pide los datos y manda las órdenes
+             de las tareas. Exportado, pero solo hace caso a Elysium (Elysium.kt lo comprueba). -->
+        <receiver android:name=".ReceptorElysium" android:exported="true">
+            <intent-filter>
+                <action android:name="com.nocheconfy.elysium.PEDIR" />
+                <action android:name="com.nocheconfy.elysium.ORDEN" />
+            </intent-filter>
+        </receiver>
+        <!-- Al tocar el widget del tiempo: permiso de ubicación y actualizar (invisible). -->
+        <activity
+            android:name=".widgets.TiempoActivity"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:exported="false" />
+        <!-- Redibuja los widgets al cambiar de clase, al amanecer/anochecer y a medianoche. -->
+        <receiver android:name=".widgets.RelojWidgetsReceiver" android:exported="false" />
+        <!-- Silencio en clase y fin del "No molestar" del Pomodoro. -->
+        <receiver android:name=".SilencioReceiver" android:exported="false" />
+        <!-- La alarma del Pomodoro: salta a su hora y suena hasta que la paras. -->
+        <receiver android:name=".AlarmaReceiver" android:exported="false" />
+        <service
+            android:name=".AlarmaService"
+            android:exported="false"
+            android:foregroundServiceType="systemExempted|mediaPlayback" />
+        <!-- Al encender el móvil o actualizar la app: vuelve a programar todo. -->
+        <receiver android:name=".ArranqueReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
+        <!-- Receptores de flutter_local_notifications: muestran los avisos
+             programados y los vuelven a programar al reiniciar el móvil. -->
+        <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver" />
+        <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationBootReceiver">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED"/>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
+                <action android:name="android.intent.action.QUICKBOOT_POWERON" />
+            </intent-filter>
+        </receiver>
+        <!-- Los botones de los avisos que no abren la app («Parar» de la alarma del Pomodoro). -->
+        <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ActionBroadcastReceiver" />
+
+        <!-- Don't delete the meta-data below.
+             This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
+        <meta-data
+            android:name="flutterEmbedding"
+            android:value="2" />
+    </application>
+    <!-- Required to query activities that can process text, see:
+         https://developer.android.com/training/package-visibility and
+         https://developer.android.com/reference/android/content/Intent#ACTION_PROCESS_TEXT.
+
+         In particular, this is used by the Flutter engine in io.flutter.plugin.text.ProcessTextPlugin. -->
+    <queries>
+        <!-- Kosmia (la app de hábitos): para llevarle los hábitos de Glaux y abrirla. -->
+        <package android:name="com.nocheconfy.kosmia" />
+        <!-- Las dos Glaux, para la mudanza: la de antes y la nueva. -->
+        <package android:name="com.nocheconfy.app_estudios" />
+        <package android:name="com.nocheconfy.glaux" />
+        <!-- Elysium Móvil: le mandamos los datos de los widgets (Elysium.kt). -->
+        <package android:name="com.nocheconfy.elysium" />
+        <intent>
+            <action android:name="android.intent.action.PROCESS_TEXT"/>
+            <data android:mimeType="text/plain"/>
+        </intent>
+    </queries>
+</manifest>

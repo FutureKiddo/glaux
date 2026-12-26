@@ -1,0 +1,14 @@
+{
+  "name": "lucero-prueba-ecosistema",
+  "private": true,
+  "type": "module",
+  "description": "Prueba supabase/ecosistema.sql en un Postgres local (PGlite), sin tocar el servidor de verdad.",
+  "scripts": {
+    "prueba": "node prueba_ecosistema.mjs ../ecosistema.sql",
+    "kosmia": "node prueba_kosmia.mjs",
+    "renombrar": "node prueba_renombrar.mjs"
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "^0.5.17"
+  }
+}

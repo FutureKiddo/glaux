@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Colores del estilo Mármol que usa la parte nativa de Android (icono y pantalla de carga). -->
+<resources>
+    <color name="fondo_app">#000000</color>
+    <color name="acento">#FFFFFF</color>
+    <color name="sobre_acento">#000000</color>
+</resources>

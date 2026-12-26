@@ -1,0 +1,57 @@
+{
+  "Name": "Glaux",
+  "Version": "0.0.0",
+  "Publisher": "Noche comfy",
+  "Tagline": "Tu app de estudios: asignaturas, apuntes, notas y sesiones de estudio.",
+  "Exe": "Glaux.exe",
+  "Folder": "Glaux",
+  "UninstallKey": "Glaux",
+  "OldUninstallKeys": [
+    "Lucero",
+    "{6E3C1A52-8B7D-4F1E-9C2A-5D4B3E2F1A70}_is1"
+  ],
+  "OldFiles": [
+    "unins000.exe",
+    "unins000.dat",
+    "unins000.msg",
+    "Lucero.exe",
+    "Desinstalar Lucero.exe"
+  ],
+  "Accent": "#FFFFFFFF",
+  "Accent2": "#FFBDBDC2",
+  "Accent3": "#FF9A9AA0",
+  "OnAccent": "#FF000000",
+  "Back1": "#FF141416",
+  "Back2": "#FF000000",
+  "Features": [
+    {
+      "Glyph": "",
+      "Title": "Tu horario y tus tareas",
+      "Text": "Clases, exámenes y deberes, siempre a mano."
+    },
+    {
+      "Glyph": "",
+      "Title": "Sesiones de estudio",
+      "Text": "Elige asignatura y tiempo; tus apuntes, a un toque."
+    },
+    {
+      "Glyph": "",
+      "Title": "Apuntes y PDF",
+      "Text": "Todo ordenado, y sincronizado con tu móvil."
+    }
+  ],
+  "StartMenuComment": "Tu app de estudios",
+  "Included": "",
+  "StartupArgs": "",
+  "UninstallCommands": [],
+  "RunValue": "",
+  "DataFolders": [],
+  "KeepDataNote": "Tus horarios, tareas y apuntes se quedan guardados en tu PC.",
+  "OldShortcuts": [
+    "Lucero"
+  ],
+  "OldFolders": [
+    "Lucero|Glaux.exe",
+    "Lucero|Lucero.exe"
+  ]
+}

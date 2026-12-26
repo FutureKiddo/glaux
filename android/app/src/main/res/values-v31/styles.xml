@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Android 12 o superior: pantalla de carga del sistema con el búho sobre fondo negro. -->
+    <style name="LaunchTheme" parent="@android:style/Theme.Black.NoTitleBar">
+        <item name="android:windowSplashScreenBackground">@color/fondo_app</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_glaux_frente</item>
+        <item name="android:windowBackground">@color/fondo_app</item>
+    </style>
+    <style name="NormalTheme" parent="@android:style/Theme.Black.NoTitleBar">
+        <item name="android:windowBackground">@color/fondo_app</item>
+    </style>
+</resources>
