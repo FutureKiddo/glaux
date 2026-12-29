@@ -37,6 +37,19 @@ String tipoMime(String extension) => switch (extension.toLowerCase()) {
   _ => 'application/octet-stream',
 };
 
+/// En el ordenador, Asignaturas abre los archivos en su panel de la derecha (escritorio/asignaturas_pc.dart):
+/// lo que hay debajo de esto, al abrir un archivo, se lo pasa a [abrir] en vez de abrirlo encima.
+class AbrirEnPanel extends InheritedWidget {
+  const AbrirEnPanel({super.key, required this.abrir, required super.child});
+
+  final void Function(Archivo a, {int? pagina, String? buscar}) abrir;
+
+  static AbrirEnPanel? de(BuildContext context) => context.getInheritedWidgetOfExactType<AbrirEnPanel>();
+
+  @override
+  bool updateShouldNotify(AbrirEnPanel oldWidget) => false;
+}
+
 /// Abre un archivo: en Lucero si se puede, si no con otra app.
 Future<void> abrirArchivo(BuildContext context, WidgetRef ref, Archivo a, {int? pagina, String? buscar}) async {
   final servicio = ref.read(servicioArchivosProvider);
@@ -52,6 +65,12 @@ Future<void> abrirArchivo(BuildContext context, WidgetRef ref, Archivo a, {int? 
     return;
   }
   if (!context.mounted) return;
+  // En el ordenador, desde Asignaturas: en su panel de la derecha (lo que se puede leer dentro).
+  if (AbrirEnPanel.de(context) case final panel? when a.tipo == TipoArchivo.pdf || a.tipo == TipoArchivo.imagen || a.tipo == TipoArchivo.texto) {
+    if (a.tipo != TipoArchivo.pdf) unawaited(repo.guardarLectura(a.id, pagina: 1));
+    panel.abrir(a, pagina: pagina, buscar: buscar);
+    return;
+  }
   switch (a.tipo) {
     case TipoArchivo.pdf:
       await Navigator.of(context).push(
@@ -103,15 +122,19 @@ List<Widget> _accionesVisor(BuildContext context, WidgetRef ref, Archivo a) => [
 
 /// Una foto o imagen, con zoom.
 class VisorImagenPage extends ConsumerWidget {
-  const VisorImagenPage({super.key, required this.archivo, required this.ruta});
+  const VisorImagenPage({super.key, required this.archivo, required this.ruta, this.alCerrar});
 
   final Archivo archivo;
   final String ruta;
+
+  /// Dentro de un panel (en el ordenador, en Asignaturas): la X para cerrarlo.
+  final VoidCallback? alCerrar;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return Scaffold(
       appBar: AppBar(
+        leading: alCerrar == null ? null : IconButton(tooltip: 'Cerrar', icon: const Icon(Symbols.close_rounded), onPressed: alCerrar),
         title: Text(archivo.nombre, maxLines: 1, overflow: TextOverflow.ellipsis),
         actions: _accionesVisor(context, ref, archivo),
       ),
@@ -127,15 +150,19 @@ class VisorImagenPage extends ConsumerWidget {
 
 /// Un archivo de texto (.txt, .md).
 class VisorTextoPage extends ConsumerWidget {
-  const VisorTextoPage({super.key, required this.archivo, required this.ruta});
+  const VisorTextoPage({super.key, required this.archivo, required this.ruta, this.alCerrar});
 
   final Archivo archivo;
   final String ruta;
+
+  /// Dentro de un panel (en el ordenador, en Asignaturas): la X para cerrarlo.
+  final VoidCallback? alCerrar;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return Scaffold(
       appBar: AppBar(
+        leading: alCerrar == null ? null : IconButton(tooltip: 'Cerrar', icon: const Icon(Symbols.close_rounded), onPressed: alCerrar),
         title: Text(archivo.nombre, maxLines: 1, overflow: TextOverflow.ellipsis),
         actions: _accionesVisor(context, ref, archivo),
       ),

@@ -235,16 +235,8 @@ class _VistaHorarioState extends ConsumerState<VistaHorario> {
     );
   }
 
-  Future<void> _editarClase(BuildContext context, int dia, Franja franja, ClaseHorario? actual) {
-    return showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      showDragHandle: true,
-      backgroundColor: context.colores.superficie,
-      builder: (_) => _HojaClase(dia: dia, franja: franja, actual: actual),
-    );
-  }
+  Future<void> _editarClase(BuildContext context, int dia, Franja franja, ClaseHorario? actual) =>
+      editarClase(context, dia, franja, actual);
 
   Future<void> _copiarDia(BuildContext context, int desde, List<int> dias) async {
     final elegidos = await showDialog<Set<int>>(
@@ -262,6 +254,19 @@ class _VistaHorarioState extends ConsumerState<VistaHorario> {
       ));
     }
   }
+}
+
+/// Pone o cambia la clase del día [dia] a la hora [franja] (la hoja de abajo). También la usa
+/// la semana del ordenador (escritorio/semana_pc.dart).
+Future<void> editarClase(BuildContext context, int dia, Franja franja, ClaseHorario? actual) {
+  return showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    showDragHandle: true,
+    backgroundColor: context.colores.superficie,
+    builder: (_) => _HojaClase(dia: dia, franja: franja, actual: actual),
+  );
 }
 
 /// Nombre corto de una asignatura para la cuadrícula de la semana (sin partir palabras):

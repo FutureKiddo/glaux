@@ -28,6 +28,8 @@ import '../progreso/bienestar.dart' show minutosPorDia, todasSesionesProvider;
 import '../progreso/modelos.dart' show rachaDias;
 import '../progreso/progreso_page.dart';
 import 'resumen_hoy.dart';
+import '../../escritorio/menu_tarea.dart' show mostrarMenuTarea;
+import '../../escritorio/pc.dart' show clicDerechoPc;
 
 /// Texto pequeño en mayúsculas que encabeza las tarjetas («AHORA · 10:20 – 11:15»).
 class EtiquetaMarmol extends StatelessWidget {
@@ -472,6 +474,8 @@ class _FilaTarea extends ConsumerWidget {
     return InkWell(
       borderRadius: BorderRadius.circular(10),
       onTap: () => mostrarEditorTarea(context, tarea: tarea),
+      // En el ordenador, el clic derecho: hecha, Pomodoro, otra fecha, editar, borrar.
+      onSecondaryTapUp: clicDerechoPc((p) => mostrarMenuTarea(context, ref, tarea, p)),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 2),
         child: Row(

@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../escritorio/ancho_paginas.dart';
 import 'colores_comfy.dart';
 import 'marmol.dart';
 
@@ -81,8 +82,10 @@ ThemeData construirTema(ColoresComfy c) {
     pageTransitionsTheme: PageTransitionsTheme(builders: {
       ...const PageTransitionsTheme().builders,
       TargetPlatform.android: const PredictiveBackPageTransitionsBuilder(),
-      TargetPlatform.windows: const FadeForwardsPageTransitionsBuilder(),
-      TargetPlatform.linux: const FadeForwardsPageTransitionsBuilder(),
+      // En el ordenador, las páginas que se abren encima van centradas (escritorio/ancho_paginas.dart).
+      TargetPlatform.windows: const TransicionesEscritorio(FadeForwardsPageTransitionsBuilder()),
+      TargetPlatform.linux: const TransicionesEscritorio(FadeForwardsPageTransitionsBuilder()),
+      TargetPlatform.macOS: const TransicionesEscritorio(FadeForwardsPageTransitionsBuilder()),
     }),
     scaffoldBackgroundColor: c.fondo,
     canvasColor: c.fondo,

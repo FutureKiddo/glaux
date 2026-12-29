@@ -299,6 +299,17 @@ class _SelectorDias extends ConsumerWidget {
   }
 }
 
+/// La línea de un día (sus clases, bloques y la raya de ahora), para ponerla dentro de otra
+/// pantalla: en el ordenador va en la columna del centro de Hoy (escritorio/hoy_pc.dart).
+class LineaDeUnDia extends StatelessWidget {
+  const LineaDeUnDia({super.key, required this.dia});
+
+  final DateTime dia;
+
+  @override
+  Widget build(BuildContext context) => _Dia(dia: dia);
+}
+
 /// Un día: el bloque de las clases y la línea de horas.
 class _Dia extends ConsumerWidget {
   const _Dia({required this.dia});

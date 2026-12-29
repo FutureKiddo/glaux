@@ -16,6 +16,8 @@ import 'editor_tarea.dart';
 import 'examenes_provider.dart';
 import 'modelos.dart';
 import 'pegar_recordatorios_page.dart';
+import '../../escritorio/menu_tarea.dart' show mostrarMenuTarea;
+import '../../escritorio/pc.dart' show clicDerechoPc;
 
 /// Lista de tareas pendientes agrupadas por cuándo tocan.
 class VistaTareas extends ConsumerStatefulWidget {
@@ -200,6 +202,8 @@ class FilaTarea extends ConsumerWidget {
       },
       child: InkWell(
         onTap: () => mostrarEditorTarea(context, tarea: t),
+        // En el ordenador, el clic derecho: hecha, Pomodoro, otra fecha, editar, borrar.
+        onSecondaryTapUp: clicDerechoPc((p) => mostrarMenuTarea(context, ref, t, p)),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(4, 6, 8, 6),
           child: Row(

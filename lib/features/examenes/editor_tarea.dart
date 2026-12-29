@@ -29,6 +29,7 @@ Future<void> mostrarEditorTarea(
   Tarea? tarea,
   TipoTarea tipoInicial = TipoTarea.tarea,
   DateTime? fechaInicial,
+  String? tituloInicial,
 }) {
   return showModalBottomSheet<void>(
     context: context,
@@ -36,16 +37,19 @@ Future<void> mostrarEditorTarea(
     useSafeArea: true,
     showDragHandle: true,
     backgroundColor: context.colores.superficie,
-    builder: (_) => _EditorTarea(tarea: tarea, tipoInicial: tipoInicial, fechaInicial: fechaInicial),
+    builder: (_) => _EditorTarea(tarea: tarea, tipoInicial: tipoInicial, fechaInicial: fechaInicial, tituloInicial: tituloInicial),
   );
 }
 
 class _EditorTarea extends ConsumerStatefulWidget {
-  const _EditorTarea({this.tarea, required this.tipoInicial, this.fechaInicial});
+  const _EditorTarea({this.tarea, required this.tipoInicial, this.fechaInicial, this.tituloInicial});
 
   final Tarea? tarea;
   final TipoTarea tipoInicial;
   final DateTime? fechaInicial;
+
+  /// Lo que ya pone (p. ej. lo escrito en el buscador del ordenador, Ctrl+K).
+  final String? tituloInicial;
 
   @override
   ConsumerState<_EditorTarea> createState() => _EditorTareaState();
@@ -53,7 +57,7 @@ class _EditorTarea extends ConsumerStatefulWidget {
 
 class _EditorTareaState extends ConsumerState<_EditorTarea> {
   late TipoTarea _tipo = widget.tarea?.tipo ?? widget.tipoInicial;
-  late final _titulo = TextEditingController(text: widget.tarea?.titulo ?? '');
+  late final _titulo = TextEditingController(text: widget.tarea?.titulo ?? widget.tituloInicial ?? '');
   late final _detalle = TextEditingController(text: widget.tarea?.detalle ?? '');
   late String? _asignaturaId = widget.tarea?.asignaturaId;
   late DateTime? _fecha = widget.tarea?.fecha ?? widget.fechaInicial;

@@ -1,5 +1,5 @@
 // Las capturas de Glaux para Windows en la tienda de Elysium: 1600 × 1000 (una ventana de
-// 1280 × 800 con la pantalla al 125 %), como en Windows (barra lateral), en oscuro y con los
+// 1440 × 900, con las pantallas de PC en tres columnas), como en Windows (barra lateral), en oscuro y con los
 // datos de ejemplo (la estudiante «Lucía», ningún dato real del usuario). Sin la barra de título de Windows,
 // como las de Apolus para PC: en las pruebas no hay ventana.
 //
@@ -7,17 +7,19 @@
 // Quedan en test_redes/tienda/ (se copian a tienda-nueva/glaux/capturas).
 import 'package:app_estudios/app.dart';
 import 'package:app_estudios/core/formato.dart';
+import 'package:app_estudios/escritorio/asignaturas_pc.dart' show AsignaturasPc;
 import 'package:app_estudios/escritorio/barras.dart' show BarraLateral;
 import 'package:app_estudios/features/habitos/tarjeta_kosmia.dart' show claveAvisoKosmia;
 import 'package:app_estudios/features/pomodoro/pomodoro_provider.dart' show pomodoroProvider;
 import 'package:flutter/foundation.dart';
-import 'package:flutter/widgets.dart' show Size;
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
+import 'package:flutter/widgets.dart' show EditableText, Size;
 import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderScope;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
 import '../test_capturas/capturas_test.dart' show cargarFuentes;
-import 'glaux2_capturas_test.dart' show abrirMenu, glaux, tarde;
+import 'glaux2_capturas_test.dart' show glaux, tarde;
 
 /// La foto, después de dejar que se carguen las imágenes (el búho de la barra lateral).
 Future<void> foto(WidgetTester tester, String nombre) async {
@@ -34,8 +36,8 @@ Future<void> enWindows(WidgetTester tester, Future<void> Function() cuerpo) asyn
     await glaux(
       tester,
       tarde,
-      ancho: 1280,
-      alto: 800,
+      ancho: 1440,
+      alto: 900,
       // Los avisos que salen una vez ya se cerraron (como en las del móvil).
       guardado: const {
         'perfil.nombre': 'Lucía',
@@ -44,7 +46,7 @@ Future<void> enWindows(WidgetTester tester, Future<void> Function() cuerpo) asyn
         'examenes.sugerenciaCerrada': '2026-10-13T00:00:00.000',
       },
     );
-    tester.view.devicePixelRatio = 1.25;
+    tester.view.devicePixelRatio = 1600 / 1440;
     tester.view.physicalSize = const Size(1600, 1000);
     await tester.pumpAndSettle();
     expect(find.byType(BarraLateral), findsOneWidget);
@@ -56,6 +58,13 @@ Future<void> enWindows(WidgetTester tester, Future<void> Function() cuerpo) asyn
 
 Future<void> irA(WidgetTester tester, String seccion) async {
   await tester.tap(find.descendant(of: find.byType(BarraLateral), matching: find.text(seccion)).first);
+  await tester.pumpAndSettle();
+}
+
+Future<void> ctrl(WidgetTester tester, LogicalKeyboardKey tecla) async {
+  await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+  await tester.sendKeyEvent(tecla);
+  await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
   await tester.pumpAndSettle();
 }
 
@@ -79,6 +88,9 @@ void main() {
   testWidgets('Windows 03 Asignaturas', (tester) async {
     await enWindows(tester, () async {
       await irA(tester, 'Asignaturas');
+      // Con Física elegida: sus temas en medio.
+      await tester.tap(find.descendant(of: find.byType(AsignaturasPc), matching: find.text('Física')).first);
+      await tester.pumpAndSettle();
       await foto(tester, 'windows-03-asignaturas');
     });
   });
@@ -90,7 +102,7 @@ void main() {
       final inicio = tester.binding.clock.now();
       ProviderScope.containerOf(tester.element(find.byType(AppEstudios))).read(pomodoroProvider.notifier).ahora =
           () => tarde.add(tester.binding.clock.now().difference(inicio));
-      await abrirMenu(tester, 'Estudiar');
+      await ctrl(tester, LogicalKeyboardKey.keyP);
       // Con una asignatura, no «Estudio libre».
       await tester.tap(find.text('Toca para elegir asignatura'));
       await tester.pumpAndSettle();
@@ -100,6 +112,22 @@ void main() {
       await tester.pump(const Duration(minutes: 7, seconds: 12));
       await tester.pump(const Duration(seconds: 1));
       await foto(tester, 'windows-04-foco');
+    });
+  });
+
+  testWidgets('Windows 05 Buscar con Ctrl+K', (tester) async {
+    await enWindows(tester, () async {
+      await ctrl(tester, LogicalKeyboardKey.keyK);
+      await tester.enterText(find.byType(EditableText).last, 'fís');
+      await tester.pumpAndSettle();
+      await foto(tester, 'windows-05-buscar');
+    });
+  });
+
+  testWidgets('Windows 06 Tú', (tester) async {
+    await enWindows(tester, () async {
+      await irA(tester, 'Tú');
+      await foto(tester, 'windows-06-tu');
     });
   });
 }

@@ -1,7 +1,8 @@
 // Lo que rodea la app en tablet y ordenador:
 //  - En Windows, la barra de título de Lucero (arrastrar, minimizar, maximizar, cerrar).
 //  - La barra lateral con las pestañas, que se queda aunque abras otra pantalla.
-//  - Atajos de teclado (Ctrl+1…5, Ctrl+F, Ctrl+N, Ctrl+O, Ctrl+coma, Esc, F11).
+//  - Atajos de teclado (Ctrl+1…4, Ctrl+K, Ctrl+F, Ctrl+N, Ctrl+O, Ctrl+P, Ctrl+coma, Esc, F11).
+//  - En el ordenador, las secciones a lo ancho (sus pantallas de PC) y la «Ventana pequeña».
 //  - Soltar archivos encima de la ventana para guardarlos en Apuntes.
 import 'dart:async';
 
@@ -26,13 +27,20 @@ import '../navegacion.dart';
 import '../theme/colores_comfy.dart';
 import 'ventana.dart';
 import 'barras.dart';
+import 'paleta.dart' show abrirPaleta;
+import 'pc.dart' show UltimoClicDerecho;
+import 'ventana_pequena.dart';
 import 'package:flutter/gestures.dart' show kBackMouseButton;
 
 /// El navegador de la app (para la barra lateral y los atajos, que están fuera de él).
 final claveNavegador = GlobalKey<NavigatorState>();
 
-/// Ancho máximo del contenido en tablet y ordenador (más ancho, las tarjetas se estiran).
+/// Ancho máximo del contenido en la tablet (más ancho, las tarjetas se estiran).
 const double kAnchoContenido = 920;
+
+/// En el ordenador, las portadas de las secciones van a lo ancho (en varias columnas) hasta
+/// esto; las páginas que se abren encima se quedan en kAnchoPagina (ancho_paginas.dart).
+const double kAnchoContenidoPc = 1760;
 
 /// Desde este ancho, las pestañas van en una barra a la izquierda (en tablet y ordenador).
 const double kAnchoBarraLateral = 600;
@@ -74,6 +82,9 @@ abstract final class PantallaCompleta {
 
   static bool get activa => _pedidas.value > 0;
 
+  /// Avisa cuando se pide o se suelta (para quien tenga que colocarse otra vez).
+  static Listenable get cambios => _pedidas;
+
   // Se avisa al marco después de este fotograma: se puede llamar desde
   // initState o dispose (cambiar el marco en medio de un build da error).
   static void pedir() => scheduleMicrotask(() => _pedidas.value++);
@@ -105,6 +116,7 @@ class _MarcoAppState extends ConsumerState<MarcoApp> with WindowListener {
   void initState() {
     super.initState();
     PantallaCompleta._pedidas.addListener(_cambioPantallaCompleta);
+    VentanaPequena.activa.addListener(_cambioPantallaCompleta);
     if (Ventana.activa) {
       windowManager.addListener(this);
       windowManager.isMaximized().then((m) {
@@ -116,11 +128,16 @@ class _MarcoAppState extends ConsumerState<MarcoApp> with WindowListener {
   @override
   void dispose() {
     PantallaCompleta._pedidas.removeListener(_cambioPantallaCompleta);
+    VentanaPequena.activa.removeListener(_cambioPantallaCompleta);
     if (Ventana.activa) windowManager.removeListener(this);
     super.dispose();
   }
 
-  void _guardar() => Ventana.guardarSitio(ref.read(preferenciasProvider));
+  void _guardar() {
+    // El reloj pequeño no se guarda como sitio de la ventana.
+    if (VentanaPequena.activa.value) return;
+    Ventana.guardarSitio(ref.read(preferenciasProvider));
+  }
 
   @override
   void onWindowResized() => _guardar();
@@ -159,6 +176,13 @@ class _MarcoAppState extends ConsumerState<MarcoApp> with WindowListener {
         ].indexed)
           SingleActivator(tecla, control: true): () => _irAPestana(i),
         const SingleActivator(LogicalKeyboardKey.keyF, control: true): () => _abrir(const BuscarApuntesPage()),
+        // En el ordenador: el buscador de todo (Ctrl+K) y el Pomodoro (Ctrl+P).
+        if (esEscritorio) ...{
+          const SingleActivator(LogicalKeyboardKey.keyK, control: true): () {
+            if (_contexto case final c?) abrirPaleta(c);
+          },
+          const SingleActivator(LogicalKeyboardKey.keyP, control: true): () => _abrir(const PomodoroPage()),
+        },
         const SingleActivator(LogicalKeyboardKey.keyN, control: true): () {
           if (_contexto case final c?) mostrarEditorTarea(c);
         },
@@ -204,7 +228,9 @@ class _MarcoAppState extends ConsumerState<MarcoApp> with WindowListener {
     final conBarra = lateral && !completa;
     final ancha = mq.size.width >= kAnchoBarraAncha;
     final anchoBarra = conBarra ? (ancha ? 264.0 : 104.0) : 0.0;
-    final anchoContenido = completa ? mq.size.width : (mq.size.width - anchoBarra).clamp(0.0, kAnchoContenido);
+    final anchoContenido = completa
+        ? mq.size.width
+        : (mq.size.width - anchoBarra).clamp(0.0, esEscritorio ? kAnchoContenidoPc : kAnchoContenido);
 
     // El contenido (las pantallas), centrado y como mucho de kAnchoContenido.
     Widget contenido = MediaQuery(
@@ -288,6 +314,19 @@ class _MarcoAppState extends ConsumerState<MarcoApp> with WindowListener {
       );
     }
 
+    // La «Ventana pequeña» del Pomodoro: solo el reloj (la app sigue viva debajo, sin verse).
+    // Siempre la misma forma del árbol en el ordenador, para no perder nada al entrar y salir.
+    if (esEscritorio) {
+      final pequena = VentanaPequena.activa.value;
+      marco = Stack(
+        children: [
+          Offstage(offstage: pequena, child: TickerMode(enabled: !pequena, child: marco)),
+          // Con su Overlay, para las pistas de los botones (está fuera del navegador).
+          if (pequena) Positioned.fill(child: Overlay.wrap(child: const RelojPequeno())),
+        ],
+      );
+    }
+
     return CallbackShortcuts(
       bindings: _atajos,
       child: Focus(
@@ -296,6 +335,8 @@ class _MarcoAppState extends ConsumerState<MarcoApp> with WindowListener {
         child: Listener(
           onPointerDown: (e) {
             if (e.buttons & kBackMouseButton != 0) claveNavegador.currentState?.maybePop();
+            // Los menús de siempre salen donde se hizo el clic derecho (pc.dart).
+            UltimoClicDerecho.anotar(e);
           },
           child: marco,
         ),

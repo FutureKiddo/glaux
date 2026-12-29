@@ -20,6 +20,8 @@ import '../theme/colores_comfy.dart';
 import '../features/perfil/editar_perfil.dart' show IconoPerfil;
 import '../features/perfil/imagenes_perfil.dart';
 import 'marco.dart' show destinosApp;
+import 'pc.dart' show TeclaPc;
+import '../core/plataforma.dart' show esEscritorio;
 import 'ventana.dart';
 
 /// El índice elegido, moviéndose con un muelle hacia [indice]: [constructor]
@@ -381,7 +383,7 @@ class _BotonLateral extends StatelessWidget {
 
     final contenido = ancha
         ? Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 26),
+            padding: EdgeInsets.only(left: esEscritorio ? 22 : 26, right: esEscritorio ? 14 : 26),
             child: Row(
               children: [
                 conSalto,
@@ -389,6 +391,8 @@ class _BotonLateral extends StatelessWidget {
                 Expanded(
                   child: Text(texto, style: estilo, maxLines: 1, overflow: TextOverflow.ellipsis),
                 ),
+                // En el ordenador, su atajo dibujado («Ctrl 2»).
+                if (esEscritorio && aviso == 0) TeclaPc(atajo.replaceAll('+', ' '), oscura: elegida),
                 if (aviso > 0)
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),

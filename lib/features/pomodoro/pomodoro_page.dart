@@ -12,6 +12,7 @@ import '../hoy/hoy_g_provider.dart';
 import '../hoy/inicio_g.dart' show mostrarCartera;
 import '../planificador/planificador_provider.dart';
 import '../../theme/colores_comfy.dart';
+import '../../theme/marmol.dart';
 import '../../datos/repositorio.dart';
 import '../examenes/examenes_provider.dart';
 import '../examenes/modelos.dart';
@@ -29,6 +30,9 @@ import '../apuntes/apuntes_provider.dart';
 import '../apuntes/carpeta_page.dart';
 import '../apuntes/modelos.dart' show Archivo;
 import '../apuntes/visores.dart';
+import '../../escritorio/ancho_paginas.dart' show PaginaAncha;
+import '../../escritorio/pc.dart' show TeclaPc, usarPc;
+import '../../escritorio/ventana_pequena.dart' show VentanaPequena;
 
 /// "1 h 15 min", "45 min".
 String minutosTexto(int minutos) {
@@ -39,7 +43,8 @@ String minutosTexto(int minutos) {
 }
 
 /// Concentración (Pomodoro): bloques de estudio con descansos.
-class PomodoroPage extends ConsumerStatefulWidget {
+/// En el ordenador va a todo lo ancho (el reloj en grande y, al lado, lo de la sesión).
+class PomodoroPage extends ConsumerStatefulWidget implements PaginaAncha {
   const PomodoroPage({super.key, this.asignatura, this.tarea});
 
   /// Asignatura con la que abrirlo (si el temporizador no está en marcha).
@@ -187,8 +192,12 @@ class _PomodoroPageState extends ConsumerState<PomodoroPage> {
 
     // ---------- El anillo doble ----------
     final pantalla = MediaQuery.sizeOf(context);
-    final tumbado = pantalla.width > pantalla.height && pantalla.height < 560;
-    final lado = (tumbado ? pantalla.height - 120 : pantalla.width - 80).clamp(200.0, 320.0);
+    // En el ordenador con sitio: el reloj en grande en el centro y lo de la sesión a la derecha.
+    final pc = usarPc(pantalla.width);
+    final tumbado = !pc && pantalla.width > pantalla.height && pantalla.height < 560;
+    final lado = pc
+        ? (pantalla.height - 400).clamp(240.0, 440.0)
+        : (tumbado ? pantalla.height - 120 : pantalla.width - 80).clamp(200.0, 320.0);
     final anillo = Center(
       child: Semantics(
         label: '${estado.fase.nombre}. Quedan $mm minutos y $ss segundos',
@@ -309,7 +318,14 @@ class _PomodoroPageState extends ConsumerState<PomodoroPage> {
     final pie = Column(
       children: [
         const SizedBox(height: 8),
-        EtiquetaG(estado.enMarcha ? 'Puedes salir de la app: la cuenta atrás sigue y te aviso al terminar.' : despues, maxLineas: 2),
+        EtiquetaG(
+          estado.enMarcha
+              ? (esEscritorio
+                    ? 'Puedes usar otros programas: la cuenta atrás sigue y te aviso al terminar.'
+                    : 'Puedes salir de la app: la cuenta atrás sigue y te aviso al terminar.')
+              : despues,
+          maxLineas: 2,
+        ),
         TextButton(
           onPressed: () {
             ref.sonar(SonidoUi.toque);
@@ -371,6 +387,112 @@ class _PomodoroPageState extends ConsumerState<PomodoroPage> {
     );
 
     final abajo = MediaQuery.paddingOf(context).bottom;
+    if (pc) {
+      void alternar() => estado.enMarcha ? notificador.pausar() : notificador.empezar();
+      return Scaffold(
+        backgroundColor: c.fondo,
+        body: CallbackShortcuts(
+          // Espacio: empezar o pausar (como un reproductor).
+          bindings: {const SingleActivator(LogicalKeyboardKey.space): alternar},
+          child: Focus(
+            autofocus: true,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(12, 10, 28, 20),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(
+                    child: Column(
+                      children: [
+                        barra,
+                        Expanded(
+                          child: Center(
+                            child: SingleChildScrollView(
+                              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                              child: ConstrainedBox(
+                                constraints: const BoxConstraints(maxWidth: 600),
+                                child: Column(
+                                  children: [
+                                    cabecera,
+                                    const SizedBox(height: 26),
+                                    anillo,
+                                    const SizedBox(height: 18),
+                                    puntos,
+                                    const SizedBox(height: 26),
+                                    botones,
+                                    pie,
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 20),
+                  SizedBox(
+                    width: (pantalla.width * 0.3).clamp(320.0, 440.0),
+                    child: ListView(
+                      padding: const EdgeInsets.only(top: 12),
+                      children: [
+                        // Toda la tarjeta lleva a la ventana pequeña (como «Apuntes de…»).
+                        PanelG(
+                          etiqueta: 'Ventana pequeña',
+                          padding: const EdgeInsets.fromLTRB(16, 14, 14, 14),
+                          alTocar: () {
+                            if (estado.sinEmpezar) notificador.empezar();
+                            unawaited(VentanaPequena.abrir());
+                          },
+                          child: Row(
+                            children: [
+                              Container(
+                                width: 40,
+                                height: 40,
+                                decoration: const BoxDecoration(color: Marmol.olivo, shape: BoxShape.circle),
+                                child: const Icon(Symbols.picture_in_picture_alt_rounded, size: 20, color: Marmol.sobreOlivo),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text('Ventana pequeña', style: tituloG(context, 15)),
+                                    const SizedBox(height: 2),
+                                    EtiquetaG('Solo el reloj, siempre encima, mientras usas otros programas.', maxLineas: 2),
+                                  ],
+                                ),
+                              ),
+                              Icon(Symbols.chevron_right_rounded, color: c.textoSecundario),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        for (final t in tarjetas) ...[t, const SizedBox(height: 10)],
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(4, 4, 4, 0),
+                          child: Row(
+                            children: [
+                              const TeclaPc('Espacio'),
+                              const SizedBox(width: 6),
+                              EtiquetaG(estado.enMarcha ? 'pausar' : 'empezar'),
+                              const SizedBox(width: 14),
+                              const TeclaPc('Esc'),
+                              const SizedBox(width: 6),
+                              EtiquetaG('cerrar'),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    }
     return Scaffold(
       backgroundColor: c.fondo,
       body: SafeArea(

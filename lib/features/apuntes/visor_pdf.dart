@@ -48,7 +48,7 @@ enum _Herramienta {
 
 /// El lector de PDF.
 class VisorPdfPage extends ConsumerStatefulWidget {
-  const VisorPdfPage({super.key, required this.archivo, required this.ruta, this.pagina, this.buscar});
+  const VisorPdfPage({super.key, required this.archivo, required this.ruta, this.pagina, this.buscar, this.enPanel = false, this.alCerrar});
 
   final Archivo archivo;
   final String ruta;
@@ -58,6 +58,13 @@ class VisorPdfPage extends ConsumerStatefulWidget {
 
   /// Abrir buscando esto (desde el buscador de Apuntes).
   final String? buscar;
+
+  /// Dentro de un panel (en el ordenador, al lado de la lista de Asignaturas): no pide toda la
+  /// pantalla, y «Pantalla completa» lo abre en grande encima.
+  final bool enPanel;
+
+  /// En el panel: la X para cerrarlo.
+  final VoidCallback? alCerrar;
 
   @override
   ConsumerState<VisorPdfPage> createState() => _VisorPdfPageState();
@@ -114,7 +121,7 @@ class _VisorPdfPageState extends ConsumerState<VisorPdfPage> {
   void initState() {
     super.initState();
     // Para leer, todo el sitio: sin la barra lateral de la tablet y el ordenador.
-    PantallaCompleta.pedir();
+    if (!widget.enPanel) PantallaCompleta.pedir();
     _subMarcas = _repo.verAnotaciones(widget.archivo.id).listen(_ponerMarcas);
   }
 
@@ -133,7 +140,7 @@ class _VisorPdfPageState extends ConsumerState<VisorPdfPage> {
       ?..removeListener(_cambio)
       ..dispose();
     _texto.dispose();
-    PantallaCompleta.soltar();
+    if (!widget.enPanel) PantallaCompleta.soltar();
     if (_completa && !esEscritorio) SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     super.dispose();
   }
@@ -180,6 +187,15 @@ class _VisorPdfPageState extends ConsumerState<VisorPdfPage> {
       });
 
   void _cambiarPantallaCompleta() {
+    // En el panel, en grande encima (por la página en la que vas).
+    if (widget.enPanel) {
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => VisorPdfPage(archivo: widget.archivo, ruta: widget.ruta, pagina: _pagina),
+        ),
+      );
+      return;
+    }
     setState(() => _completa = !_completa);
     // En el móvil también se esconden las barras de arriba y de abajo.
     if (!esEscritorio) {
@@ -617,6 +633,10 @@ class _VisorPdfPageState extends ConsumerState<VisorPdfPage> {
         appBar: _completa
             ? null
             : AppBar(
+                automaticallyImplyLeading: !widget.enPanel,
+                leading: widget.alCerrar == null
+                    ? null
+                    : IconButton(tooltip: 'Cerrar', icon: const Icon(Symbols.close_rounded), onPressed: widget.alCerrar),
                 title: _buscando
                     ? TextField(
                         controller: _texto,

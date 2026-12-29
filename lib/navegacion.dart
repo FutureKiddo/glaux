@@ -37,6 +37,7 @@ import 'dart:io';
 import 'features/apuntes/compartir_apuntes.dart';
 import 'features/apuntes/paquetes.dart';
 import 'escritorio/marco.dart';
+import 'escritorio/secciones_pc.dart';
 import 'features/asignaturas/asignaturas_page.dart';
 import 'features/perfil/imagenes_perfil.dart';
 
@@ -392,7 +393,8 @@ class _NavegacionState extends ConsumerState<Navegacion> {
               TickerMode(
                 // Las secciones que no se ven no animan nada (no gastan batería).
                 enabled: s.index == pestana,
-                child: PestanaAnimada(activa: s.index == pestana, child: paginaDe(s)),
+                // En el ordenador, sus pantallas de PC (escritorio/secciones_pc.dart).
+                child: PestanaAnimada(activa: s.index == pestana, child: esEscritorio ? SeccionPc(seccion: s) : paginaDe(s)),
               ),
           ],
         ),

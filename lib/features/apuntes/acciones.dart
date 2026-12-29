@@ -19,6 +19,7 @@ import 'elegir_sitio.dart';
 import 'modelos.dart';
 import 'visores.dart';
 import '../../comunes/dialogo_texto.dart';
+import '../../escritorio/pc.dart' show OpcionPc, UltimoClicDerecho, mostrarMenuPc;
 
 void _aviso(ScaffoldMessengerState m, String texto, {SnackBarAction? accion}) => m
   ..hideCurrentSnackBar()
@@ -109,6 +110,13 @@ class OpcionMenu {
 
 /// Menú de abajo con un título y opciones.
 Future<void> menuOpciones(BuildContext context, {required String titulo, String? subtitulo, required List<OpcionMenu> opciones}) {
+  // En el ordenador, con el clic derecho: un menú donde está el ratón (escritorio/pc.dart).
+  if (UltimoClicDerecho.reciente case final donde?) {
+    UltimoClicDerecho.olvidar();
+    return mostrarMenuPc(context, donde, [
+      for (final o in opciones) OpcionPc(o.texto, o.alTocar, peligro: o.peligro, separarAntes: o.peligro),
+    ]);
+  }
   final error = Theme.of(context).colorScheme.error;
   return showModalBottomSheet<void>(
     context: context,
