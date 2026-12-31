@@ -150,7 +150,7 @@ class Reto {
 const retos = [
   Reto('estudio', 'Estudia al menos 25 minutos 5 días', Symbols.timer_rounded, 5),
   Reto('sinMovil', '5 noches sin móvil antes de dormir', Symbols.phonelink_off_rounded, 5, manual: true),
-  // Los hábitos viven en Kosmia: su reto solo sale si vuelven a Glaux.
+  // Los hábitos viven en Ethia: su reto solo sale si vuelven a Glaux.
   if (habitosEnGlaux) Reto('habitos', 'Cumple todos tus hábitos 4 días', Symbols.local_fire_department_rounded, 4),
   Reto('dormir', 'Duerme 8 horas 4 noches', Symbols.bedtime_rounded, 4),
   Reto('agua', 'Bebe tus vasos de agua 5 días', Symbols.water_drop_rounded, 5),

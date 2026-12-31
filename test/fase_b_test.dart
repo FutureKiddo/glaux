@@ -1,9 +1,9 @@
-// Glaux fase B: cartera de minutos, planificador y llevar los hábitos a Kosmia.
+// Glaux fase B: cartera de minutos, planificador y llevar los hábitos a Ethia.
 import 'dart:convert';
 
 import 'package:app_estudios/datos/repositorio.dart';
 import 'package:app_estudios/features/cartera/cartera.dart';
-import 'package:app_estudios/features/habitos/llevar_a_kosmia.dart';
+import 'package:app_estudios/features/habitos/llevar_a_ethia.dart';
 import 'package:app_estudios/features/habitos/modelos.dart';
 import 'package:app_estudios/features/planificador/planificador.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -184,8 +184,8 @@ void main() {
     });
   });
 
-  group('llevar a Kosmia', () {
-    test('el JSON que entiende Kosmia', () {
+  group('llevar a Ethia', () {
+    test('el JSON que entiende Ethia', () {
       final h = Habito(
         id: 'h1',
         nombre: 'Beber agua',
@@ -195,7 +195,7 @@ void main() {
         hechos: {DateTime(2026, 12, 20), DateTime(2026, 12, 19)},
       );
       final sinHora = Habito(id: 'h2', nombre: 'Leer', icono: 'leer', dias: {1, 2, 3, 4, 5, 6, 7});
-      final j = jsonDecode(textoParaKosmia([h, sinHora])) as Map<String, dynamic>;
+      final j = jsonDecode(textoParaEthia([h, sinHora])) as Map<String, dynamic>;
       expect(j['formato'], 'glaux.habitos');
       final hs = j['habitos'] as List;
       expect(hs[0], {'id': 'h1', 'nombre': 'Beber agua', 'icono': 'agua', 'dias': [1, 3, 7], 'hora': 1110, 'aviso': true, 'orden': 0});

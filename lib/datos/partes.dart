@@ -5,7 +5,7 @@
 //  - Lo que tiene el mismo nombre que algo tuyo (un hábito «Ir al gym», la asignatura «Física», la
 //    extraescolar «Clases de inglés») se actualiza en vez de salir repetido.
 //  - Se lee también la copia de seguridad entera (eliges qué partes traer de ella) y lo que exporta
-//    Kosmia («glaux.habitos»), así los hábitos van y vuelven entre las dos apps.
+//    Ethia («glaux.habitos»), así los hábitos van y vuelven entre las dos apps.
 //  - Lo importado cuenta como cambiado ahora: si lo vuelves a sincronizar con otro aparato, gana.
 import '../config/app_info.dart';
 import 'dart:convert';
@@ -42,7 +42,7 @@ enum Parte {
 
 /// Lo que trae un archivo, listo para importar.
 class Paquete {
-  const Paquete({required this.tablas, required this.ajustes, required this.cuantos, this.fecha, this.deKosmia = false});
+  const Paquete({required this.tablas, required this.ajustes, required this.cuantos, this.fecha, this.deEthia = false});
 
   /// tabla → filas (columna → valor, como en la base de datos).
   final Map<String, List<Map<String, Object?>>> tablas;
@@ -52,8 +52,8 @@ class Paquete {
   final Map<Parte, int> cuantos;
   final DateTime? fecha;
 
-  /// Viene de Kosmia (solo hábitos).
-  final bool deKosmia;
+  /// Viene de Ethia (solo hábitos).
+  final bool deEthia;
 
   Set<Parte> get partes => cuantos.keys.toSet();
 
@@ -134,18 +134,18 @@ abstract final class Partes {
     return 'glaux-$que-$f.json';
   }
 
-  /// Lee un archivo de partes, una copia entera de Glaux o los hábitos de Kosmia.
+  /// Lee un archivo de partes, una copia entera de Glaux o los hábitos de Ethia.
   /// Lanza [CopiaInvalida] si no es nada de eso.
   static Paquete leer(String texto) {
     final Object? json;
     try {
       json = jsonDecode(texto);
     } on FormatException {
-      throw const CopiaInvalida('Ese archivo no es de Glaux ni de Kosmia.');
+      throw const CopiaInvalida('Ese archivo no es de Glaux ni de Ethia.');
     }
-    if (json is Map && json['formato'] == 'glaux.habitos') return _deKosmia(json);
+    if (json is Map && json['formato'] == 'glaux.habitos') return _deEthia(json);
     if (json is! Map || !esFirmaGlaux(json['app']) || json['tablas'] is! Map) {
-      throw const CopiaInvalida('Ese archivo no es de Glaux ni de Kosmia.');
+      throw const CopiaInvalida('Ese archivo no es de Glaux ni de Ethia.');
     }
     if (json['formato'] is int && (json['formato'] as int) > CopiaSeguridad.formato) {
       throw const CopiaInvalida('El archivo es de una versión más nueva de Glaux. Actualiza la app primero.');
@@ -168,8 +168,8 @@ abstract final class Partes {
     return Paquete(tablas: tablas, ajustes: ajustes, cuantos: cuantos, fecha: DateTime.tryParse('${json['fecha']}'));
   }
 
-  /// Los hábitos de Kosmia, pasados a filas de Glaux.
-  static Paquete _deKosmia(Map<dynamic, dynamic> json) {
+  /// Los hábitos de Ethia, pasados a filas de Glaux.
+  static Paquete _deEthia(Map<dynamic, dynamic> json) {
     final habitos = <Map<String, Object?>>[];
     final ids = <String>{};
     for (final (i, o) in (json['habitos'] as List? ?? const []).whereType<Map>().indexed) {
@@ -205,7 +205,7 @@ abstract final class Partes {
       tablas: {'habitos': habitos, 'registros_habito': registros},
       ajustes: const {},
       cuantos: {if (habitos.isNotEmpty) Parte.habitos: habitos.length},
-      deKosmia: true,
+      deEthia: true,
     );
   }
 

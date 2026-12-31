@@ -14,7 +14,9 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../core/nube.dart';
 import '../../core/preferencias.dart';
+import '../../core/reloj.dart';
 import '../avisos/planificador.dart' show hoyProvider;
 import '../examenes/examenes_provider.dart';
 import '../habitos/habitos_provider.dart';
@@ -23,6 +25,7 @@ import '../horario/horario_provider.dart';
 import '../pomodoro/pomodoro_provider.dart';
 import '../../theme/seleccion_colores.dart';
 import 'aplicar_eco.dart';
+import 'casa_elysium.dart';
 import 'castigos.dart';
 import 'modelos.dart';
 import 'resumen_eco.dart';
@@ -36,7 +39,48 @@ const _kPrincipal = 'eco.principal';
 const _kUltima = 'eco.ultima';
 const _kRegistro = 'eco.registro';
 
-final servicioEcoProvider = Provider<ServicioEco>((ref) => ServicioEcoSupabase());
+/// Se desconectó a mano (o lo quitaron desde otro aparato): ya no entra solo con Elysium Móvil.
+const _kSinUnirseSolo = 'eco.sinUnirseSolo';
+
+/// Cuándo puede volver a probar solo a entrar con Elysium Móvil (ms).
+const _kProximoSolo = 'eco.proximoSolo';
+
+final servicioEcoProvider = Provider<ServicioEco>(
+  (ref) => ServicioEcoSupabase(() => servidorGuardado(ref.read(preferenciasProvider))),
+);
+
+/// Qué ha pasado al probar a entrar con Elysium Móvil ([EcoNotifier.unirseConElysium]).
+enum ResultadoElysium {
+  /// Ha entrado en la casa de Elysium Móvil.
+  conectado,
+
+  /// Ya estaba en esa misma casa.
+  yaEsta,
+
+  /// Está en otra casa: no se cambia solo ([ConexionEco.otraCasa]).
+  otraCasa,
+
+  /// No tocaba probar (se desconectó a mano, ya está en una casa o lo probó hace poco).
+  noToca,
+
+  /// Elysium Móvil no está instalado (o no lleva su firma de publicación).
+  sinElysium,
+
+  /// Elysium Móvil aún no está en ninguna casa: se puede abrir «Enlaza tu PC».
+  sinCasa,
+
+  /// Elysium Móvil no ha contestado o no tiene red.
+  sinRespuesta,
+
+  /// Elysium Móvil ha dicho que no (no reconoce la firma, el tipo o la versión de Glaux).
+  rechazado,
+
+  /// Hay que esperar un poco antes de volver a pedir.
+  espera,
+
+  /// Tenía el código, pero el servidor no lo ha aceptado ([ConexionEco.error] dice por qué).
+  fallo,
+}
 
 /// Algo que ha llegado de otro aparato y qué ha hecho Lucero con ello.
 class LlegadaEco {
@@ -71,6 +115,7 @@ class ConexionEco {
     this.ultimaVez,
     this.error,
     this.llegadas = const [],
+    this.otraCasa,
   });
 
   final bool conectado;
@@ -88,6 +133,9 @@ class ConexionEco {
   /// Lo último que ha llegado (lo más nuevo primero).
   final List<LlegadaEco> llegadas;
 
+  /// Si Elysium Móvil está en una casa que no es la de este Glaux, cuál (no se cambia solo).
+  final String? otraCasa;
+
   ConexionEco copyWith({
     bool? conectado,
     bool? soyPrincipal,
@@ -95,6 +143,7 @@ class ConexionEco {
     DateTime? ultimaVez,
     String? Function()? error,
     List<LlegadaEco>? llegadas,
+    String? Function()? otraCasa,
   }) =>
       ConexionEco(
         conectado: conectado ?? this.conectado,
@@ -103,6 +152,7 @@ class ConexionEco {
         ultimaVez: ultimaVez ?? this.ultimaVez,
         error: error == null ? this.error : error(),
         llegadas: llegadas ?? this.llegadas,
+        otraCasa: otraCasa == null ? this.otraCasa : otraCasa(),
       );
 }
 
@@ -114,6 +164,8 @@ class EcoNotifier extends Notifier<ConexionEco> {
   Timer? _esperaPublicar;
   var _alDiaEnMarcha = false;
   var _otraVez = false;
+  var _conElysiumEnMarcha = false;
+  var _conElysiumOtraVez = false;
 
   @override
   ConexionEco build() {
@@ -159,12 +211,19 @@ class EcoNotifier extends Notifier<ConexionEco> {
     await _p.setInt(_kCursor, await _s.ultimoEvento());
     await _p.setString(_kNombre, nombre);
     await _p.setBool(_kConectado, true);
-    state = state.copyWith(conectado: true, nombre: nombre, error: () => null);
+    await _p.remove(_kSinUnirseSolo);
+    state = state.copyWith(conectado: true, nombre: nombre, error: () => null, otraCasa: () => null);
     await ponerseAlDia();
   }
 
-  /// Sale de la casa (los demás aparatos siguen conectados entre ellos).
+  /// Sale de la casa (los demás aparatos siguen conectados entre ellos). Desde aquí ya no vuelve a
+  /// entrar solo con Elysium Móvil: solo con un código o con el botón.
   Future<void> desconectar() async {
+    await _salir();
+    await _p.setBool(_kSinUnirseSolo, true);
+  }
+
+  Future<void> _salir() async {
     try {
       await _s.preparar();
       final e = await _s.hola();
@@ -191,6 +250,164 @@ class EcoNotifier extends Notifier<ConexionEco> {
     state = state.copyWith(nombre: n);
     await ponerseAlDia();
   }
+
+  // ------------------------------------------------------------ con Elysium Móvil
+
+  /// Entra en la casa de Elysium Móvil sin escribir el código (contrato CASA v1).
+  ///
+  /// Solo (sin [aMano]): si este Glaux no está en ninguna casa, no se desconectó a mano y toca
+  /// probar (cada 30 minutos, o al momento si Elysium Móvil avisa de que acaba de entrar en una casa).
+  /// Si ya está en una casa y Elysium Móvil avisa, solo mira si es la misma; si no, lo apunta en
+  /// [ConexionEco.otraCasa] y no se cambia solo.
+  /// Con [aMano] (un botón): lo prueba ya, también para pasarse de otra casa a la de Elysium Móvil.
+  Future<ResultadoElysium> unirseConElysium(String nombre, {bool aMano = false}) async {
+    if (_conElysiumEnMarcha) {
+      // Un aviso de Elysium Móvil mientras se prueba: se vuelve a mirar al acabar.
+      if (!aMano) _conElysiumOtraVez = true;
+      return ResultadoElysium.noToca;
+    }
+    if (!aMano && (_p.getBool(_kSinUnirseSolo) ?? false)) return ResultadoElysium.noToca;
+    _conElysiumEnMarcha = true;
+    try {
+      return await _conElysium(nombre, aMano);
+    } finally {
+      _conElysiumEnMarcha = false;
+      if (_conElysiumOtraVez) {
+        _conElysiumOtraVez = false;
+        unawaited(_otraVezConElysium(nombre));
+      }
+    }
+  }
+
+  Future<void> _otraVezConElysium(String nombre) async {
+    try {
+      if (await unirseConElysium(nombre) == ResultadoElysium.conectado) escuchar();
+    } on Object catch (e) {
+      debugPrint('Ecosistema: no se ha podido entrar con Elysium Móvil: $e');
+    }
+  }
+
+  Future<ResultadoElysium> _conElysium(String nombre, bool aMano) async {
+    final enlace = ref.read(enlaceElysiumProvider);
+    if (!await enlace.listo()) return ResultadoElysium.sinElysium;
+    final avisado = await enlace.aviso();
+    // Una respuesta que llegó tarde (Elysium Móvil tardó más de 15 s): si el código aún vale, se usa
+    // sin volver a pedir (y aunque tocara esperar: se pidió cuando tocaba).
+    final guardada = await enlace.guardada();
+    final ahora = ref.read(ahoraProvider);
+    if (guardada == null && !aMano && !avisado) {
+      if (state.conectado) return ResultadoElysium.noToca;
+      final proximo = _p.getInt(_kProximoSolo) ?? 0;
+      if (ahora.millisecondsSinceEpoch < proximo) return ResultadoElysium.noToca;
+    }
+    Future<void> volverEn(Duration d) => _p.setInt(_kProximoSolo, ahora.add(d).millisecondsSinceEpoch);
+    const rato = Duration(minutes: 30);
+
+    final r = guardada ?? await enlace.pedirCodigo();
+    switch (r?.estado) {
+      case null || EstadoCasa.sinRed:
+        await volverEn(rato);
+        return ResultadoElysium.sinRespuesta;
+      case EstadoCasa.no:
+        await volverEn(rato);
+        return ResultadoElysium.rechazado;
+      case EstadoCasa.sinCasa:
+        // Cuando entre en una casa, Elysium Móvil avisa (CASA_LISTA).
+        await volverEn(rato);
+        return ResultadoElysium.sinCasa;
+      case EstadoCasa.espera:
+        final d = r!.reintentar ?? const Duration(minutes: 1);
+        await volverEn(d < const Duration(minutes: 1) ? const Duration(minutes: 1) : d);
+        return ResultadoElysium.espera;
+      case EstadoCasa.ok:
+        break;
+    }
+    final servidor = r!.srv == null ? servidorDeDentro : ServidorNube(r.srv!, r.k!);
+    final anterior = servidorGuardado(_p);
+    // El mismo proyecto aunque traiga otra clave pública: es el mismo servidor.
+    final otroServidor = servidor.url != anterior.url;
+
+    final estaba = state.conectado;
+    if (estaba) {
+      if (r.casa == _p.getString(_kCasa) && !otroServidor) {
+        state = state.copyWith(otraCasa: () => null);
+        return ResultadoElysium.yaEsta;
+      }
+      if (!aMano) {
+        state = state.copyWith(otraCasa: () => r.casa);
+        return ResultadoElysium.otraCasa;
+      }
+    }
+
+    // Primero se entra en la casa nueva: si el código no vale (caducado, sin red...), todo se queda
+    // como estaba, también el servidor y la casa de antes. El servicio lee el servidor al prepararse.
+    callar();
+    await _apuntarServidor(servidor);
+    try {
+      await _s.preparar();
+      await _s.unirse(r.codigo!, nombre);
+    } on Object catch (e) {
+      await _apuntarServidor(anterior);
+      if (estaba) unawaited(_volverAEscuchar());
+      await volverEn(rato);
+      if (e is ErrorEco) {
+        state = state.copyWith(error: () => e.motivo);
+        return ResultadoElysium.fallo;
+      }
+      rethrow;
+    }
+    // Estaba en una casa de otro servidor: sale de ella allí, con la sesión de allí. En el mismo
+    // servidor no hace falta: eco_unirse ya lo ha sacado de la de antes.
+    if (estaba && otroServidor) await _salirDeAntes(anterior, servidor);
+    await _olvidar();
+    state = state.copyWith(soyPrincipal: false, llegadas: const []);
+    await _alConectar(nombre);
+    await _p.remove(_kProximoSolo);
+    return ResultadoElysium.conectado;
+  }
+
+  /// El servidor con el que trabaja el servicio (eco.srv y eco.k; sin ellos, el de dentro).
+  Future<void> _apuntarServidor(ServidorNube s) async {
+    if (s == servidorDeDentro) {
+      await _p.remove(kSrvEco);
+      await _p.remove(kClaveEco);
+    } else {
+      await _p.setString(kSrvEco, s.url);
+      await _p.setString(kClaveEco, s.clave);
+    }
+  }
+
+  /// Sale de la casa de [anterior] (con su sesión, que se guarda por servidor) y vuelve a [nuevo].
+  /// Si no se puede (sin red...), se queda allí apuntado; desde la otra casa se le puede quitar.
+  Future<void> _salirDeAntes(ServidorNube anterior, ServidorNube nuevo) async {
+    try {
+      await _apuntarServidor(anterior);
+      await _s.preparar();
+      final e = await _s.hola();
+      if (e.conectado && e.yo != null) await _s.quitar(e.yo!);
+    } on Object catch (e) {
+      debugPrint('Ecosistema: no se ha podido salir de la casa de antes: $e');
+    } finally {
+      await _apuntarServidor(nuevo);
+      try {
+        await _s.preparar();
+      } on Object catch (_) {
+        // La próxima vuelta lo vuelve a preparar.
+      }
+    }
+  }
+
+  Future<void> _volverAEscuchar() async {
+    try {
+      await _s.preparar();
+      escuchar();
+    } on Object catch (_) {
+      // Sin red: ya escuchará al volver a la app.
+    }
+  }
+
+  /// Abre «Enlaza tu PC» en Elysium Móvil ('enlazar', 'abrir' o 'falta').
+  Future<String> abrirEnlazar() => ref.read(enlaceElysiumProvider).abrirEnlazar();
 
   // ------------------------------------------------------------ la casa
 
@@ -253,8 +470,9 @@ class EcoNotifier extends Notifier<ConexionEco> {
     // ya copia lo de 'lucero' a 'glaux' y al revés).
     if (e.conectado && e.tipo == 'lucero') await _s.cambiarTipo(tipoGlaux);
     if (!e.conectado) {
-      // Lo han quitado de la casa desde otro aparato.
+      // Lo han quitado de la casa desde otro aparato: tampoco vuelve a entrar solo.
       await _olvidar();
+      await _p.setBool(_kSinUnirseSolo, true);
       state = const ConexionEco().copyWith(
         nombre: state.nombre,
         error: () => 'Este aparato ya no está conectado: lo han quitado desde otro. Vuelve a conectarlo con un código.',

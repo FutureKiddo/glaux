@@ -43,6 +43,9 @@ class MainActivity : FlutterActivity() {
         // La mudanza de la Glaux de antes (com.nocheconfy.app_estudios) a esta (mudanza/MudanzaGlaux.kt).
         com.nocheconfy.glaux.mudanza.MudanzaGlaux.registrar(this, flutterEngine.dartExecutor.binaryMessenger)
 
+        // Entrar en la casa con Elysium Móvil, sin escribir el código (Casa.kt).
+        Casa.registrar(this, flutterEngine.dartExecutor.binaryMessenger)
+
         // Los widgets de Elysium: después de guardar los datos de los widgets, la parte Dart los manda (Elysium.kt).
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "glaux/elysium")
             .setMethodCallHandler { llamada, resultado ->
@@ -171,24 +174,33 @@ class MainActivity : FlutterActivity() {
                         resultado.success(textoPendiente)
                         textoPendiente = null
                     }
-                    // Llevar los hábitos a Kosmia. "traer": Kosmia los recibe (su hoja «Traer N hábitos de
-                    // Glaux»); "abrir": Kosmia es de antes de eso, así que solo se abre (los hábitos van por
-                    // el portapapeles); "falta": Kosmia no está instalada.
-                    "llevarAKosmia" -> {
-                        val traer = Intent("com.nocheconfy.kosmia.TRAER")
-                            .setPackage("com.nocheconfy.kosmia")
-                            .putExtra(Intent.EXTRA_TEXT, llamada.argument<String>("json"))
-                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                        try {
-                            startActivity(traer)
-                            resultado.success("traer")
+                    // Llevar los hábitos a Ethia (antes Kosmia, con el paquete com.nocheconfy.kosmia).
+                    // Primero se prueba Ethia y, si no está, la Kosmia de antes. "traer": la app los recibe
+                    // (su hoja «Traer N hábitos de Glaux»); "abrir": es de antes de eso, así que solo se abre
+                    // (los hábitos van por el portapapeles); "falta": no está ninguna de las dos.
+                    "llevarAEthia" -> {
+                        fun traer(d: AppDeHabitos.Destino) = Intent(d.accion).setPackage(d.paquete)
+                        val destino = AppDeHabitos.elegir { traer(it).resolveActivity(packageManager) != null }
+                        val enviado = destino != null && try {
+                            startActivity(
+                                traer(destino)
+                                    .putExtra(Intent.EXTRA_TEXT, llamada.argument<String>("json"))
+                                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                            )
+                            true
                         } catch (_: android.content.ActivityNotFoundException) {
-                            val abrir = packageManager.getLaunchIntentForPackage("com.nocheconfy.kosmia")
-                            resultado.success(if (abrir == null) "falta" else "abrir")
+                            false
                         }
+                        resultado.success(
+                            when {
+                                enviado -> "traer"
+                                lanzadorDeHabitos() != null -> "abrir"
+                                else -> "falta"
+                            },
+                        )
                     }
-                    "abrirKosmia" -> {
-                        val abrir = packageManager.getLaunchIntentForPackage("com.nocheconfy.kosmia")
+                    "abrirEthia" -> {
+                        val abrir = lanzadorDeHabitos()
                         if (abrir != null) startActivity(abrir.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                         resultado.success(abrir != null)
                     }
@@ -271,6 +283,10 @@ class MainActivity : FlutterActivity() {
             if (canal != null) canal.invokeMethod("compartido", texto) else textoPendiente = texto
         }
     }
+
+    /** Cómo abrir la app de hábitos que haya (Ethia o, si no, Kosmia), o null si no hay ninguna. */
+    private fun lanzadorDeHabitos(): Intent? =
+        AppDeHabitos.destinos.firstNotNullOfOrNull { packageManager.getLaunchIntentForPackage(it.paquete) }
 
     /**
      * Elysium abre la app con «elysium.pantalla» (Elysium.kt). En la versión normal pasa por
@@ -406,5 +422,10 @@ class MainActivity : FlutterActivity() {
         super.onStop()
         IconoApp.actualizar(this)
         IconoApp.programar(this)
+    }
+
+    override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        Casa.soltar()
+        super.cleanUpFlutterEngine(flutterEngine)
     }
 }

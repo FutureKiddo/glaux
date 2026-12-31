@@ -125,7 +125,7 @@ void main() {
     await b.close();
   });
 
-  test('Lee los hábitos de Kosmia y una copia entera de Glaux; lo demás no vale', () async {
+  test('Lee los hábitos de Ethia y una copia entera de Glaux; lo demás no vale', () async {
     final kosmia = jsonEncode({
       'formato': 'glaux.habitos',
       'habitos': [
@@ -138,7 +138,7 @@ void main() {
       ],
     });
     final p = Partes.leer(kosmia);
-    expect(p.deKosmia, isTrue);
+    expect(p.deEthia, isTrue);
     expect(p.partes, {Parte.habitos});
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();

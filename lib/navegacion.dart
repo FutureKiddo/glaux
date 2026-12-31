@@ -8,7 +8,9 @@ import 'comunes/expresivo.dart';
 import 'core/icono_app.dart';
 import 'core/plataforma.dart';
 import 'datos/puente_navegador.dart';
+import 'features/ecosistema/casa_elysium.dart';
 import 'features/ecosistema/eco_provider.dart';
+import 'features/ecosistema/modelos.dart' show nombreGlauxPorDefecto;
 import 'datos/sinc_automatica.dart';
 import 'features/ajustes/ajustes_page.dart' show recargarAjustesGuardados;
 import 'features/ajustes/sinc_automatica_provider.dart';
@@ -106,6 +108,7 @@ class _NavegacionState extends ConsumerState<Navegacion> {
   Timer? _esperaCopia;
   Timer? _esperaMinutos;
   StreamSubscription<Uri?>? _enlacesWidgets;
+  StreamSubscription<void>? _avisosElysium;
 
   @override
   void initState() {
@@ -132,6 +135,8 @@ class _NavegacionState extends ConsumerState<Navegacion> {
         _aplicarTareasDelWidget();
         // Por si ha dado permiso de "No molestar" en Ajustes de Android.
         ref.invalidate(permisoNoMolestarProvider);
+        // Por si ha instalado o quitado Elysium Móvil.
+        ref.invalidate(elysiumListoProvider);
         _programarAvisos();
         _ponerEcoAlDia();
       },
@@ -144,17 +149,34 @@ class _NavegacionState extends ConsumerState<Navegacion> {
     Future.microtask(_ponerEcoAlDia);
     // Si cambia algo de lo que ven las otras apps, se vuelve a publicar (al rato).
     ref.listenManual(firmaResumenProvider, (_, _) => ref.read(ecoProvider.notifier).publicarPronto());
+    // Elysium Móvil acaba de entrar en una casa (con Glaux abierta): Glaux entra también.
+    _avisosElysium = ref.read(enlaceElysiumProvider).avisos.listen((_) => _entrarConElysium());
   }
 
-  /// Aplica lo que hayan mandado tus otras apps y escucha lo que llegue (si está conectado).
+  /// Aplica lo que hayan mandado tus otras apps y escucha lo que llegue (si está conectado). Si no
+  /// está en ninguna casa y está Elysium Móvil, entra en la suya sin escribir el código.
   void _ponerEcoAlDia() {
     if (!mounted) return;
     final eco = ref.read(ecoProvider.notifier);
     unawaited(
-      eco.ponerseAlDia().then((_) {
-        if (mounted) eco.escuchar();
+      eco.ponerseAlDia().then((_) async {
+        if (!mounted) return;
+        eco.escuchar();
+        await _entrarConElysium();
       }),
     );
+  }
+
+  /// Entra en la casa de Elysium Móvil si toca (contrato CASA v1; solo en Android).
+  Future<void> _entrarConElysium() async {
+    if (!mounted) return;
+    final nombre = nombreGlauxPorDefecto(ladoCorto: MediaQuery.sizeOf(context).shortestSide);
+    final eco = ref.read(ecoProvider.notifier);
+    try {
+      if (await eco.unirseConElysium(nombre) == ResultadoElysium.conectado && mounted) eco.escuchar();
+    } on Object catch (e) {
+      debugPrint('Ecosistema: no se ha podido entrar con Elysium Móvil: $e');
+    }
   }
 
   static final _enTests = Platform.environment.containsKey('FLUTTER_TEST');
@@ -180,6 +202,7 @@ class _NavegacionState extends ConsumerState<Navegacion> {
     _esperaCopia?.cancel();
     _esperaMinutos?.cancel();
     _enlacesWidgets?.cancel();
+    _avisosElysium?.cancel();
     super.dispose();
   }
 
@@ -357,7 +380,7 @@ class _NavegacionState extends ConsumerState<Navegacion> {
       case 'horario':
         abrirSeccion(context, ref, Seccion.semana, vista: VistaSemana.horario);
       case 'habitos':
-        // Con los hábitos en Kosmia, esto abre el horario (VistaSemanaNotifier.ir lo cambia).
+        // Con los hábitos en Ethia, esto abre el horario (VistaSemanaNotifier.ir lo cambia).
         abrirSeccion(context, ref, Seccion.semana, vista: VistaSemana.habitos);
       case 'hoy':
         abrirSeccion(context, ref, Seccion.hoy);

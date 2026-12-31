@@ -7,11 +7,13 @@ está en `ecosistema.sql`.
 Nombres nuevos (diciembre de 2026): las apps cambiaron de nombre y, desde el 26-12-2026, también
 sus tipos y claves: Glaux (antes Lucero) es `glaux` con claves `glaux.*`, Elysium del PC (antes
 Cristal) es `elysium` con `elysium.*` y Nemeus (antes Gym Tracker) es `nemeus` con `nemeus.*`.
+Desde el 30-12-2026, Ethia (la app de hábitos, antes Kosmia) es `ethia` con `ethia.*`, y Elysium
+para Android entra con su propio tipo, `movil` (claves `movil.*`; nunca es centro ni principal).
 Mientras queden apps sin actualizar, el servidor copia cada clave y cada evento a su gemelo con
 el nombre de antes (`supabase/renombrar.sql`, enlazados con `copia_de`): las apps nuevas usan
 SOLO los nombres nuevos, y un aparato que se unió con el tipo viejo llama una vez a
-`eco_cambiar_tipo` al arrancar. En lo que sigue, donde pone `lucero`, `cristal` o `gym`, léase
-`glaux`, `elysium` o `nemeus`.
+`eco_cambiar_tipo` al arrancar. En lo que sigue, donde pone `lucero`, `cristal`, `gym` o
+`kosmia`, léase `glaux`, `elysium`, `nemeus` o `ethia`.
 
 ## Ideas básicas
 
@@ -25,8 +27,10 @@ SOLO los nombres nuevos, y un aparato que se unió con el tipo viejo llama una v
 - **Estado** (`eco_estado`): lo último que publica cada uno de sí mismo, una
   fila por clave. La clave empieza por el tipo del aparato.
 
-Tipos de aparato: `lucero`, `cristal`, `bloqueador`, `launcher`, `jarvis`,
-`gym`, `otro`. Destinos de un evento: esos mismos (menos `otro`) y `todos`.
+Tipos de aparato: `glaux`, `elysium`, `nemeus`, `ethia`, `movil`, `bloqueador`,
+`launcher`, `jarvis` y `otro`, y mientras dure el cambio de nombre también los de antes
+(`lucero`, `cristal`, `gym`, `kosmia`). Destinos de un evento: esos mismos (menos `otro`)
+y `todos`.
 
 ## Cómo se conecta un programa (cualquier lenguaje)
 
@@ -160,11 +164,12 @@ Estudio hecho fuera del Pomodoro de Glaux.
 Solo se aplica si el evento tiene menos de 2 minutos (un "empieza el
 Pomodoro" de hace una hora ya no vale) y en el Glaux que esté abierto.
 
-## Eventos para Kosmia (`para: "kosmia"`)
+## Eventos para Ethia (`para: "ethia"`, antes `kosmia`)
 
-Kosmia es la app de hábitos. Necesita `kosmia.sql` aplicado (añade el tipo
-`kosmia`); hasta entonces no puede entrar en la casa. Lee los eventos cada hora
-y al abrirse, los aplica y los cierra con `eco_hecho`.
+Ethia es la app de hábitos (antes Kosmia). Necesita `renombrar.sql` aplicado (añade
+los tipos `ethia` y `kosmia`; lo de `kosmia.sql` va dentro). Lo que se manda a `kosmia`
+le llega también como `ethia`, y al revés. Lee los eventos cada hora y al abrirse,
+los aplica y los cierra con `eco_hecho`.
 
 ### `habito.hecho`
 
@@ -231,7 +236,7 @@ los estudios. Trae la semana entera, no solo hoy, para que cada uno calcule
   `objetivo + castigo`.
 - `colores`: los de Glaux en ese momento, para que el launcher vaya a juego.
 
-### `kosmia.habitos` (lo publica Kosmia)
+### `ethia.habitos` (lo publica Ethia; antes `kosmia.habitos`)
 
 ```json
 {"v": 1, "generado": "…", "aparato": "SM-A576B", "hoy": "2026-12-23",
@@ -245,8 +250,11 @@ los estudios. Trae la semana entera, no solo hoy, para que cada uno calcule
 
 - `hechos`: los días cumplidos de los últimos 60; `valores`: lo que se hizo cada
   día en los de cantidad, tiempo o «dejar de».
-- `kosmia.libro.<aparato>`: todo lo de una Kosmia (hábitos y 120 días de
-  registros) para que tus otras Kosmia se junten con ella (gana el cambio más nuevo).
+- `ethia.libro.<aparato>` (antes `kosmia.libro.<aparato>`): todo lo de una Ethia
+  (hábitos y 120 días de registros) para que tus otras Ethia se junten con ella (gana
+  el cambio más nuevo).
+- El servidor copia cada clave `kosmia.*` a `ethia.*` y al revés, así que una Kosmia
+  sin actualizar y una Ethia nueva se ven entre ellas.
 
 ### Otros (los irán publicando)
 
@@ -262,4 +270,11 @@ los estudios. Trae la semana entera, no solo hoy, para que cada uno calcule
 - **Con el PC apagado** nada se pierde: los eventos esperan en `eco_eventos` y cada app sigue publicando su propio estado (`lucero.resumen`, `bloqueador.*`, `gym.*`). Elysium lo recoge al encenderse.
 - Lo de una misma app entre aparatos (p. ej. las rutinas de Enfoque entre el móvil y la tablet, `bloqueador.rutinas`) va directo, sin pasar por Elysium.
 - `eco_hola()` cuenta `centro`, `soyCentro` y `hayCentro`; `eco_hacer_centro()` (solo un Elysium) cambia de centro si hay más de un PC.
-- El **principal** sigue siendo el Glaux cuyos datos mandan (el móvil), por si hay Glaux en varios aparatos.
+- El **principal** sigue siendo el Glaux cuyos datos mandan (el móvil), por si hay Glaux en varios aparatos. En una casa que crea el PC, el primer Glaux que entra se queda como principal.
+- **Un solo QR (desde el 30/12/2026):** el PC enseña un QR con un código de casa; Elysium para Android lo escanea y entra con el tipo `movil`. Después le pasa a cada app de la familia del mismo móvil (Glaux, Ethia, Nemeus) un código de un solo uso que pide con `eco_codigo()`, y cada una entra sola con `eco_unirse` (contrato CASA v1 entre Elysium Móvil y cada app: se comprueban las firmas de las dos apps y nunca sale la sesión de Elysium Móvil).
+- Puede haber **hasta 5 códigos vivos a la vez** en una casa (10 minutos y un uso cada uno); al pedir el sexto se quita el más viejo. Ningún aparato puede leer la lista de códigos.
+- **Glaux con Elysium Móvil** (Android; `lib/features/ecosistema/casa_elysium.dart` y `android/.../Casa.kt`):
+  - Si no está en ninguna casa, lo prueba al abrirse y al volver a la app, como mucho cada 30 minutos, y al momento cuando Elysium Móvil avisa de que ha entrado en una (CASA_LISTA).
+  - No lo prueba si el usuario se desconectó a mano o lo quitaron desde otro aparato. Entonces solo vuelve a entrar con un código o con el botón.
+  - Si Elysium Móvil pasa el servidor de su casa (`srv` y `k`, del QR del PC), Glaux lo guarda en `eco.srv` y `eco.k` y lo usa en vez del de dentro. Cada servidor guarda su sesión anónima aparte: la del de dentro sigue en `grupos.sesion`.
+  - Si ya está en otra casa, no se cambia solo.

@@ -12,7 +12,7 @@ import 'package:app_estudios/escritorio/hoy_pc.dart' show HoyPc;
 import 'package:app_estudios/escritorio/semana_pc.dart' show SemanaPc;
 import 'package:app_estudios/escritorio/tu_pc.dart' show TuPc;
 import 'package:app_estudios/escritorio/ventana_pequena.dart' show RelojPequeno, VentanaPequena;
-import 'package:app_estudios/features/habitos/tarjeta_kosmia.dart' show claveAvisoKosmia;
+import 'package:app_estudios/features/habitos/tarjeta_ethia.dart' show claveAvisoEthia;
 import 'package:app_estudios/features/pomodoro/pomodoro_page.dart' show PomodoroPage;
 import 'package:app_estudios/features/pomodoro/pomodoro_provider.dart' show pomodoroProvider;
 import 'package:flutter/foundation.dart';
@@ -44,7 +44,7 @@ Future<void> enPc(WidgetTester tester, Future<void> Function() cuerpo, {double a
       guardado: const {
         'perfil.nombre': 'Lucía',
         'perfil.bienvenidaCompletada': true,
-        claveAvisoKosmia: true,
+        claveAvisoEthia: true,
         'examenes.sugerenciaCerrada': '2026-10-13T00:00:00.000',
       },
     );

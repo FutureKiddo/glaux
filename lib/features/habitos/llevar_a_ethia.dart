@@ -1,18 +1,18 @@
-// Llevar tus hábitos a Kosmia (la app de hábitos): un JSON que Kosmia importa tal cual
-// (Kosmia › Traer y llevar › Importar). Conserva los ids, así que llevarlo dos veces no duplica nada,
+// Llevar tus hábitos a Ethia (la app de hábitos): un JSON que Ethia importa tal cual
+// (Ethia › Traer y llevar › Importar). Conserva los ids, así que llevarlo dos veces no duplica nada,
 // y lo que marque el launcher por id sigue encontrando el hábito.
 import 'dart:convert';
 
 import 'modelos.dart';
 
-const formatoKosmia = 'glaux.habitos';
+const formatoEthia = 'glaux.habitos';
 
 String _fecha(DateTime d) =>
     '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
 /// `{"formato":"glaux.habitos","version":1,"habitos":[…],"registros":[{habito,fecha}]}`.
-Map<String, Object?> habitosParaKosmia(List<Habito> habitos) => {
-  'formato': formatoKosmia,
+Map<String, Object?> habitosParaEthia(List<Habito> habitos) => {
+  'formato': formatoEthia,
   'version': 1,
   'habitos': [
     for (final (i, h) in habitos.indexed)
@@ -32,4 +32,4 @@ Map<String, Object?> habitosParaKosmia(List<Habito> habitos) => {
   ],
 };
 
-String textoParaKosmia(List<Habito> habitos) => const JsonEncoder.withIndent('  ').convert(habitosParaKosmia(habitos));
+String textoParaEthia(List<Habito> habitos) => const JsonEncoder.withIndent('  ').convert(habitosParaEthia(habitos));

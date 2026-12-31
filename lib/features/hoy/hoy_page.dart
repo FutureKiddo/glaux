@@ -20,13 +20,13 @@ import 'resumen_hoy.dart';
 import '../progreso/tarjetas_hoy.dart';
 import 'widgets/seccion_habitos.dart';
 import '../habitos/habitos_provider.dart' show habitosEnGlaux;
-import '../habitos/tarjeta_kosmia.dart';
+import '../habitos/tarjeta_ethia.dart';
 import 'widgets/tarjetas_dia.dart';
 import 'widgets/tarjetas_hoy.dart';
 import '../horario/actividades.dart';
 
 /// Lo que sale en Hoy, por partes: los avisos de arriba (activar los avisos, llevar los hábitos
-/// a Kosmia), lo de ahora (la tarjeta de olivo, la cartera, tus 3) y lo de después (el examen,
+/// a Ethia), lo de ahora (la tarjeta de olivo, la cartera, tus 3) y lo de después (el examen,
 /// las tareas...). La portada del móvil y la del ordenador (escritorio/hoy_pc.dart) los colocan
 /// cada una a su manera. [conSiguientes]: con la lista de lo que viene (el PC ya tiene «Tu día»).
 typedef PartesHoy = ({List<Widget> avisos, List<Widget> arriba, List<Widget> abajo});
@@ -70,8 +70,8 @@ PartesHoy partesHoy(BuildContext context, WidgetRef ref, {DateTime? ahoraFijo, b
   final conHeroe = !r.sinHorario || ref.watch(siguienteBloqueProvider) != null || ref.watch(queTocaProvider) != null;
   final avisos = <Widget>[
     if (real) const TarjetaActivarAvisos(),
-    // Los hábitos se fueron a Kosmia: una vez, para llevarlos.
-    if (real) const TarjetaHabitosAKosmia(),
+    // Los hábitos se fueron a Ethia: una vez, para llevarlos.
+    if (real) const TarjetaHabitosAEthia(),
   ];
 
   final List<Widget> arriba;
@@ -127,7 +127,7 @@ PartesHoy partesHoy(BuildContext context, WidgetRef ref, {DateTime? ahoraFijo, b
         ListaSiguientes(clases: r.siguientes, habitos: r.habitosConHora, actividades: actividadesHoy),
       ],
       ...ayudas,
-      // Los hábitos ya no van aquí: viven en Kosmia (ver habitosEnGlaux).
+      // Los hábitos ya no van aquí: viven en Ethia (ver habitosEnGlaux).
       if (habitosEnGlaux) ...[const SizedBox(height: 24), SeccionHabitos(resumen: r)],
     ];
   }

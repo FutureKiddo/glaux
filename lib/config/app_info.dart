@@ -8,7 +8,7 @@ const String kNombreApp = 'Glaux';
 
 /// La versión que se ve en Ajustes. Tiene que ser la de `pubspec.yaml` (sin el
 /// número de compilación): lo comprueba test/version_test.dart.
-const String kVersionApp = '2.3.0';
+const String kVersionApp = '2.4.0';
 
 /// La firma de lo que escribe Glaux (copias, partes, paquetes, la Wi-Fi y el puente del
 /// navegador): el campo 'app'. Antes era 'Lucero': se escribe la nueva y se aceptan las dos.

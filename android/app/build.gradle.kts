@@ -1,4 +1,5 @@
 import java.util.Properties
+import java.util.Base64
 
 plugins {
     id("com.android.application")
@@ -32,6 +33,23 @@ val claveLucero = Properties().apply {
 // Lleva el ContentProvider de la mudanza (PuenteMudanza.kt) y, cuando la nueva ya se ha llevado
 // todo, se queda quieta: ni avisos, ni Wi-Fi, ni internet (lib/datos/mudanza_android.dart).
 val puente: Boolean = (project.findProperty("puente") as String?) == "true"
+
+// Solo para las pruebas en el AVD con el Supabase falso (coordinacion/supabase-falso, PGlite):
+//   flutter build apk --release --dart-define=ECO_PRUEBA=http://10.0.2.2:54321
+// Con eso, Glaux acepta ese servidor (y solo ese) cuando se lo pasa Elysium Móvil «-prueba», en Dart y
+// en Kotlin (CasaReglas.servidor). Sale del mismo --dart-define (o de -PecoPrueba=…). Esa APK lleva
+// «-prueba» en la versión y no sale nunca del PC. Sin él, vacío: la de verdad solo acepta *.supabase.co.
+val ecoPrueba: String = run {
+    val defines = (project.findProperty("dart-defines") as String?).orEmpty()
+        .split(',').filter { it.isNotBlank() }
+        .mapNotNull { runCatching { String(Base64.getDecoder().decode(it), Charsets.UTF_8) }.getOrNull() }
+    val valor = ((project.findProperty("ecoPrueba") as String?)
+        ?: defines.firstOrNull { it.startsWith("ECO_PRUEBA=") }?.substringAfter('=')).orEmpty().trim()
+    require(valor.isEmpty() || Regex("""^http://(10\.0\.2\.2|127\.0\.0\.1|localhost):[0-9]{1,5}$""").matches(valor)) {
+        "ECO_PRUEBA solo puede ser http://10.0.2.2:<puerto> (o 127.0.0.1 / localhost)"
+    }
+    valor
+}
 
 android {
     // El paquete del código (Kotlin) es el nuevo en las dos versiones.
@@ -70,6 +88,8 @@ android {
         applicationId = if (puente) "com.nocheconfy.app_estudios" else "com.nocheconfy.glaux"
         manifestPlaceholders["puente"] = puente.toString()
         buildConfigField("boolean", "PUENTE", puente.toString())
+        buildConfigField("String", "ECO_PRUEBA", "\"$ecoPrueba\"")
+        if (ecoPrueba.isNotEmpty()) versionNameSuffix = "-prueba"
         // Android 8.0 o superior (necesario para el icono adaptable).
         minSdk = 26
         // La puente se llama «Glaux (antes)»: mientras estén las dos, no hay dos lechuzas iguales.

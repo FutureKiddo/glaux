@@ -5,7 +5,7 @@ import 'dart:typed_data';
 import 'package:app_estudios/escritorio/barras.dart';
 import 'package:app_estudios/features/hoy/inicio_g.dart' show CirculosAbajo, PanelTop3;
 import 'package:app_estudios/features/habitos/habitos_provider.dart' show habitosEnGlaux;
-import 'package:app_estudios/features/habitos/tarjeta_kosmia.dart' show claveAvisoKosmia;
+import 'package:app_estudios/features/habitos/tarjeta_ethia.dart' show claveAvisoEthia;
 import 'package:app_estudios/features/horario/semana_page.dart' show VistaSemana;
 import 'package:app_estudios/navegacion.dart' show Navegacion;
 import 'package:app_estudios/features/pomodoro/pomodoro_page.dart' show PomodoroPage;
@@ -25,7 +25,7 @@ import 'package:app_estudios/datos/repositorio.dart';
 import 'package:app_estudios/features/examenes/dia_examen.dart';
 import 'package:app_estudios/features/examenes/modelos.dart';
 import 'package:app_estudios/widgets_android/widgets_android.dart';
-import 'package:flutter/services.dart' show MethodChannel;
+import 'package:flutter/services.dart' show MethodChannel, SystemChannels;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
@@ -37,8 +37,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'ayuda.dart';
 import 'foto_simulada.dart';
 
-// El aviso de «Llevar a Kosmia» sale una sola vez: aquí ya se ha visto (su test lo quita).
-const _conPerfil = {'perfil.nombre': 'Lucía', 'perfil.bienvenidaCompletada': true, claveAvisoKosmia: true};
+// El aviso de «Llevar a Ethia» sale una sola vez: aquí ya se ha visto (su test lo quita).
+const _conPerfil = {'perfil.nombre': 'Lucía', 'perfil.bienvenidaCompletada': true, claveAvisoEthia: true};
 
 /// Arranca la app como en un móvil de 360 × 780 px, con una base de datos en memoria.
 Future<BaseDatos> arrancar(
@@ -136,7 +136,7 @@ void main() {
     expect(find.text('Pon tu horario'), findsOneWidget);
   });
 
-  testWidgets('Con horario: la clase de ahora (y sin hábitos: viven en Kosmia)', (tester) async {
+  testWidgets('Con horario: la clase de ahora (y sin hábitos: viven en Ethia)', (tester) async {
     await arrancar(tester, ahora: DateTime(2026, 10, 13, 10, 40));
     expect(find.text('Filosofía'), findsOneWidget); // clase de las 10:40 del martes
     if (habitosEnGlaux) {
@@ -278,24 +278,72 @@ void main() {
     expect((nueva.valor, nueva.peso, nueva.evaluacion), (6.0, 0.0, 3));
   });
 
-  testWidgets('Hábitos: ahora viven en Kosmia (una tarjeta en Hoy para llevarlos, sin pestaña en Semana)', (tester) async {
+  testWidgets('Hábitos: ahora viven en Ethia (una tarjeta en Hoy para llevarlos, sin pestaña en Semana)', (tester) async {
     await arrancar(
       tester,
       ahora: DateTime(2026, 10, 14, 12),
       alto: 2400,
       guardado: const {'perfil.nombre': 'Lucía', 'perfil.bienvenidaCompletada': true},
     );
-    expect(find.text('Tus hábitos ahora viven en Kosmia'), findsOneWidget);
-    expect(find.text('Llevar a Kosmia'), findsOneWidget);
+    expect(find.text('Tus hábitos ahora viven en Ethia'), findsOneWidget);
+    expect(find.text('Llevar a Ethia'), findsOneWidget);
     await tester.tap(find.text('Ya los tengo'));
     await tester.pumpAndSettle();
-    expect(find.text('Tus hábitos ahora viven en Kosmia'), findsNothing);
+    expect(find.text('Tus hábitos ahora viven en Ethia'), findsNothing);
     final p = ProviderScope.containerOf(tester.element(find.byType(Navegacion, skipOffstage: false))).read(preferenciasProvider);
-    expect(p.getBool(claveAvisoKosmia), isTrue);
+    expect(p.getBool(claveAvisoEthia), isTrue);
 
     await irAPestana(tester, 'Semana');
     expect(find.descendant(of: find.byType(SegmentedButton<VistaSemana>), matching: find.text('Hábitos')), findsNothing);
     expect(find.descendant(of: find.byType(SegmentedButton<VistaSemana>), matching: find.text('Exámenes')), findsOneWidget);
+  }, skip: habitosEnGlaux);
+
+  testWidgets('Llevar a Ethia: se lo pide a Android (Ethia o la Kosmia de antes) y, si no hay ninguna, los deja copiados', (tester) async {
+    // Lo que contesta MainActivity.kt: 'falta' (no hay ninguna), 'abrir' (una Kosmia de antes del intent).
+    final llamadas = <String>[];
+    var respuesta = 'falta';
+    const canalCompartir = MethodChannel('glaux/compartir');
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(canalCompartir, (llamada) async {
+      llamadas.add(llamada.method);
+      return switch (llamada.method) {
+        'llevarAEthia' => respuesta,
+        'abrirEthia' => true,
+        _ => null,
+      };
+    });
+    String? copiado;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (llamada) async {
+      if (llamada.method == 'Clipboard.setData') copiado = (llamada.arguments as Map)['text'] as String?;
+      return null;
+    });
+    addTearDown(() {
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(canalCompartir, null);
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null);
+    });
+    await arrancar(
+      tester,
+      ahora: DateTime(2026, 10, 14, 12),
+      alto: 2400,
+      guardado: const {'perfil.nombre': 'Lucía', 'perfil.bienvenidaCompletada': true},
+    );
+
+    await tester.tap(find.text('Llevar a Ethia'));
+    await tester.pumpAndSettle();
+    expect(llamadas, contains('llevarAEthia'));
+    expect(llamadas, isNot(contains('abrirEthia')));
+    expect(find.textContaining('No encuentro Ethia en este aparato'), findsOneWidget);
+    expect((jsonDecode(copiado!) as Map)['formato'], 'glaux.habitos');
+    expect(find.text('Tus hábitos ahora viven en Ethia'), findsOneWidget); // no llegaron: la tarjeta sigue
+
+    respuesta = 'abrir';
+    copiado = null;
+    await tester.tap(find.text('Llevar a Ethia'));
+    await tester.pumpAndSettle();
+    expect(llamadas.where((m) => m == 'llevarAEthia'), hasLength(2));
+    expect(llamadas.last, 'abrirEthia');
+    expect(find.text('Copiados. En Ethia: Traer y llevar › Importar.'), findsOneWidget);
+    expect(copiado, isNotNull);
+    expect(find.text('Tus hábitos ahora viven en Ethia'), findsNothing);
   }, skip: habitosEnGlaux);
 
   testWidgets('Hábitos: crear uno desde Semana y marcarlo en Hoy', skip: !habitosEnGlaux, (tester) async {

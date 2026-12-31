@@ -70,15 +70,15 @@ class YoPage extends ConsumerWidget {
           ]),
           const SizedBox(height: 12),
           FilaBento(children: [
-            // Los hábitos viven en Kosmia: esto la abre (o, si no está, lo dice).
+            // Los hábitos viven en Ethia: esto la abre (o, si no está, lo dice).
             Baldosa(
               icono: Symbols.event_repeat_rounded,
-              texto: 'Hábitos en Kosmia',
+              texto: 'Hábitos en Ethia',
               lobulos: 6,
               onTap: () async {
                 final mensajero = ScaffoldMessenger.of(context);
-                if (!await ref.read(compartirProvider).abrirKosmia()) {
-                  mensajero.showSnackBar(const SnackBar(content: Text('Tus hábitos viven ahora en Kosmia, y no está en este aparato.')));
+                if (!await ref.read(compartirProvider).abrirEthia()) {
+                  mensajero.showSnackBar(const SnackBar(content: Text('Tus hábitos viven ahora en Ethia, y no está en este aparato.')));
                 }
               },
             ),

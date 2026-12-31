@@ -1,6 +1,9 @@
--- Nombres nuevos en la casa común (25/12/2026). Fase 1: transición sin cortes.
+-- Nombres nuevos en la casa común (25/12/2026; kosmia → ethia, 30/12/2026). Fase 1: transición sin cortes.
 --
---   lucero → glaux      cristal → elysium      gym → nemeus      (+ entra 'kosmia', lo de kosmia.sql)
+--   lucero → glaux      cristal → elysium      gym → nemeus      kosmia → ethia
+--   (entra también 'kosmia', lo de kosmia.sql, para las Kosmia que aún no se han actualizado)
+--   + 'movil': Elysium Móvil (sin nombre viejo; nunca centro ni principal; publica «movil.*»)
+--   + eco_codigo deja hasta 5 códigos vivos por casa (Elysium Móvil reparte uno a cada app)
 --
 -- Mientras unas apps estén actualizadas y otras no, el servidor hace de puente:
 --   - eco_aparatos.tipo y eco_eventos.para aceptan el nombre viejo y el nuevo;
@@ -11,13 +14,15 @@
 --     hecha se marca también la otra (triggers eco_eventos_espejo y eco_eventos_hecho);
 --   - principal, centro y «quién publica qué» comparan con el nombre nuevo de los dos;
 --   - eco_cambiar_tipo(nuevo): una app ya actualizada cambia el tipo de su aparato,
---     pero solo a su equivalente (lucero ↔ glaux, cristal ↔ elysium, gym ↔ nemeus).
+--     pero solo a su equivalente (lucero ↔ glaux, cristal ↔ elysium, gym ↔ nemeus,
+--     kosmia ↔ ethia).
 -- Así las apps nuevas usan SOLO los nombres nuevos y las viejas siguen funcionando.
 --
 -- Fase 2 (renombrar-final.sql), cuando todas las apps estén actualizadas: pasa las filas
 -- a los nombres nuevos y quita el puente.
 --
--- Va después de ecosistema.sql y sustituye a kosmia.sql (lo incluye).
+-- Va después de ecosistema.sql y sustituye a kosmia.sql (lo incluye). Vale también encima de
+-- kosmia.sql o de la versión del 25/12 de este archivo, si ya estaban puestos.
 -- Se puede ejecutar varias veces. Probado en local: prueba_local, npm run renombrar.
 
 -- ------------------------------------------------------------------ nombres
@@ -25,15 +30,16 @@
 -- El nombre nuevo de un tipo (los que no cambian se quedan igual).
 create or replace function public.eco_tipo_nuevo(t text) returns text
 language sql immutable set search_path = '' as $$
-  select case t when 'lucero' then 'glaux' when 'cristal' then 'elysium' when 'gym' then 'nemeus' else t end;
+  select case t when 'lucero' then 'glaux' when 'cristal' then 'elysium' when 'gym' then 'nemeus'
+                when 'kosmia' then 'ethia' else t end;
 $$;
 
 -- El otro nombre del mismo tipo (viejo ↔ nuevo), o null si no tiene.
 create or replace function public.eco_tipo_gemelo(t text) returns text
 language sql immutable set search_path = '' as $$
   select case t
-    when 'lucero' then 'glaux' when 'cristal' then 'elysium' when 'gym' then 'nemeus'
-    when 'glaux' then 'lucero' when 'elysium' then 'cristal' when 'nemeus' then 'gym'
+    when 'lucero' then 'glaux' when 'cristal' then 'elysium' when 'gym' then 'nemeus' when 'kosmia' then 'ethia'
+    when 'glaux' then 'lucero' when 'elysium' then 'cristal' when 'nemeus' then 'gym' when 'ethia' then 'kosmia'
   end;
 $$;
 
@@ -41,18 +47,21 @@ $$;
 
 alter table public.eco_aparatos drop constraint if exists eco_aparatos_tipo_check;
 alter table public.eco_aparatos add constraint eco_aparatos_tipo_check
-  check (tipo in ('glaux', 'elysium', 'nemeus', 'kosmia',
-                  'lucero', 'cristal', 'gym',
+  check (tipo in ('glaux', 'elysium', 'nemeus', 'ethia', 'movil',
+                  'lucero', 'cristal', 'gym', 'kosmia',
                   'bloqueador', 'launcher', 'jarvis', 'otro'));
 
 alter table public.eco_eventos drop constraint if exists eco_eventos_para_check;
 alter table public.eco_eventos add constraint eco_eventos_para_check
-  check (para in ('glaux', 'elysium', 'nemeus', 'kosmia',
-                  'lucero', 'cristal', 'gym',
+  check (para in ('glaux', 'elysium', 'nemeus', 'ethia', 'movil',
+                  'lucero', 'cristal', 'gym', 'kosmia',
                   'bloqueador', 'launcher', 'jarvis', 'todos'));
 
 -- La fila copia apunta a la original (null en las originales).
 alter table public.eco_eventos add column if not exists copia_de bigint;
+
+-- El orden en que se crearon los códigos (para quitar el más viejo cuando hay más de 5).
+alter table public.eco_codigos add column if not exists orden bigint generated always as identity;
 
 -- ------------------------------------------------------------ funciones
 
@@ -77,6 +86,35 @@ begin
   return c;
 end $$;
 
+-- Un código para que entre otro aparato: vale 10 minutos y una sola vez. Puede haber hasta 5
+-- vivos a la vez en la misma casa (Elysium Móvil le da uno a cada app de la familia, y no se
+-- anulan entre ellos); al pedir el sexto se quita el más viejo.
+create or replace function public.eco_codigo()
+returns json
+language plpgsql security definer set search_path = '' as $$
+#variable_conflict use_variable
+declare
+  c uuid := public.eco_mi_casa();
+  cod text;
+  cad timestamptz := now() + interval '10 minutes';
+  intentos int := 0;
+begin
+  if c is null then raise exception 'Este aparato no está conectado'; end if;
+  delete from public.eco_codigos k where k.caduca_en < now();
+  delete from public.eco_codigos k
+  where k.casa_id = c
+    and k.codigo in (select x.codigo from public.eco_codigos x where x.casa_id = c
+                     order by x.orden desc offset 4);
+  loop
+    cod := public.eco_codigo_nuevo();
+    exit when not exists (select 1 from public.eco_codigos k where k.codigo = cod);
+    intentos := intentos + 1;
+    if intentos > 20 then raise exception 'No se ha podido crear el código'; end if;
+  end loop;
+  insert into public.eco_codigos (codigo, casa_id, caduca_en) values (cod, c, cad);
+  return json_build_object('codigo', cod, 'caduca_en', cad);
+end $$;
+
 create or replace function public.eco_unirse(codigo text, mi_tipo text, mi_nombre text)
 returns json
 language plpgsql security definer set search_path = '' as $$
@@ -88,7 +126,7 @@ declare
   anterior uuid := public.eco_mi_casa();
 begin
   if yo is null then raise exception 'Sin sesión'; end if;
-  if mi_tipo not in ('glaux', 'elysium', 'nemeus', 'kosmia', 'lucero', 'cristal', 'gym',
+  if mi_tipo not in ('glaux', 'elysium', 'nemeus', 'ethia', 'movil', 'lucero', 'cristal', 'gym', 'kosmia',
                      'bloqueador', 'launcher', 'jarvis', 'otro') then
     raise exception 'Tipo de aparato desconocido';
   end if;
@@ -287,7 +325,7 @@ insert into public.eco_estado (casa_id, clave, datos, origen, aparato, actualiza
 select s.casa_id, public.eco_tipo_gemelo(split_part(s.clave, '.', 1)) || substr(s.clave, char_length(split_part(s.clave, '.', 1)) + 1),
        s.datos, s.origen, s.aparato, s.actualizado_en
 from public.eco_estado s
-where split_part(s.clave, '.', 1) in ('lucero', 'cristal', 'gym')
+where split_part(s.clave, '.', 1) in ('lucero', 'cristal', 'gym', 'kosmia')
 on conflict on constraint eco_estado_pkey do nothing;
 
 -- ------------------------------------------------------------- permisos
@@ -297,6 +335,7 @@ revoke execute on function public.eco_tipo_gemelo(text) from public, anon, authe
 revoke execute on function public.eco_estado_espejo() from public, anon, authenticated;
 revoke execute on function public.eco_eventos_espejo() from public, anon, authenticated;
 revoke execute on function public.eco_eventos_hecho() from public, anon, authenticated;
+revoke execute on function public.eco_codigo() from public, anon;
 revoke execute on function public.eco_crear_casa(text, text) from public, anon;
 revoke execute on function public.eco_unirse(text, text, text) from public, anon;
 revoke execute on function public.eco_hacer_principal() from public, anon;
@@ -304,6 +343,7 @@ revoke execute on function public.eco_hacer_centro() from public, anon;
 revoke execute on function public.eco_enviar(text, text, jsonb) from public, anon;
 revoke execute on function public.eco_publicar(text, jsonb) from public, anon;
 revoke execute on function public.eco_cambiar_tipo(text) from public, anon;
+grant execute on function public.eco_codigo() to authenticated;
 grant execute on function public.eco_crear_casa(text, text) to authenticated;
 grant execute on function public.eco_unirse(text, text, text) to authenticated;
 grant execute on function public.eco_hacer_principal() to authenticated;

@@ -1,6 +1,8 @@
 // El ecosistema (tus apps conectadas) con un servidor de mentira: aplicar lo
 // que mandan Cristal, el bloqueador o Jarvis, publicar el resumen y la pantalla
 // de Ajustes.
+import 'dart:async';
+
 import 'package:app_estudios/core/avisos.dart';
 import 'package:app_estudios/core/formato.dart';
 import 'package:app_estudios/core/preferencias.dart';
@@ -8,14 +10,19 @@ import 'package:app_estudios/core/reloj.dart';
 import 'package:app_estudios/datos/base_datos.dart';
 import 'package:app_estudios/datos/copia_seguridad.dart';
 import 'package:app_estudios/datos/repositorio.dart';
+import 'package:app_estudios/core/nube.dart';
 import 'package:app_estudios/features/ecosistema/aplicar_eco.dart';
+import 'package:app_estudios/features/ecosistema/casa_elysium.dart';
 import 'package:app_estudios/features/ecosistema/castigos.dart';
 import 'package:app_estudios/features/ecosistema/eco_provider.dart';
 import 'package:app_estudios/features/ecosistema/modelos.dart';
+import 'package:app_estudios/features/ecosistema/servicio_eco.dart';
 import 'package:app_estudios/features/examenes/modelos.dart';
+import 'package:app_estudios/features/habitos/tarjeta_ethia.dart' show claveAvisoEthia;
 import 'package:app_estudios/features/habitos/modelos.dart';
 import 'package:app_estudios/features/pomodoro/modelos.dart';
 import 'package:app_estudios/features/pomodoro/pomodoro_provider.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
@@ -34,21 +41,25 @@ void main() {
 
   late ProviderContainer contenedor;
   late ServicioEcoMemoria servidor;
+  late ElysiumFalso elysium;
+  late SharedPreferences prefs;
   late BaseDatos db;
   late Repositorio repo;
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
-    final prefs = await SharedPreferences.getInstance();
+    prefs = await SharedPreferences.getInstance();
     db = baseDatosDePrueba();
     repo = Repositorio(db);
     servidor = ServicioEcoMemoria(reloj: () => _ahora);
+    elysium = ElysiumFalso(instalado: false);
     contenedor = ProviderContainer(overrides: [
       preferenciasProvider.overrideWithValue(prefs),
       baseDatosProvider.overrideWithValue(db),
       avisosProvider.overrideWithValue(ServicioAvisosNulo()),
       ahoraProvider.overrideWithValue(_ahora),
       servicioEcoProvider.overrideWithValue(servidor),
+      enlaceElysiumProvider.overrideWithValue(elysium),
     ]);
   });
 
@@ -294,7 +305,13 @@ void main() {
       await eco().desconectar();
       expect(servidor.enCasa, isFalse);
       expect(contenedor.read(ecoProvider).conectado, isFalse);
-      expect(contenedor.read(preferenciasProvider).getKeys().where((k) => k.startsWith('eco.') && k != 'eco.nombre'), isEmpty);
+      expect(
+        contenedor
+            .read(preferenciasProvider)
+            .getKeys()
+            .where((k) => k.startsWith('eco.') && k != 'eco.nombre' && k != 'eco.sinUnirseSolo'),
+        isEmpty,
+      );
     });
 
     test('Escucha en tiempo real: lo que llega se aplica solo', () async {
@@ -307,6 +324,346 @@ void main() {
       expect((await repo.verRegistrosHabito().first)['gym'], {DateTime(2026, 11, 23)});
       eco().callar();
     });
+  });
+
+  group('Con Elysium Móvil (sin escribir el código)', () {
+    EcoNotifier eco() => contenedor.read(ecoProvider.notifier);
+    const clave = 'sb_publishable_abcdefghijklmnopqrstuvwxyz012345';
+    RespuestaCasa ok({String codigo = 'WXYZ2345', String casa = 'casa-1', String? srv, String? k}) =>
+        RespuestaCasa(EstadoCasa.ok, codigo: codigo, casa: casa, srv: srv, k: k);
+    Future<ResultadoElysium> probar({bool aMano = false}) => eco().unirseConElysium('Glaux (Móvil)', aMano: aMano);
+
+    test('Sin Elysium Móvil no pide nada', () async {
+      expect(await probar(), ResultadoElysium.sinElysium);
+      expect(await probar(aMano: true), ResultadoElysium.sinElysium);
+      expect(contenedor.read(ecoProvider).conectado, isFalse);
+    });
+
+    test('Entra solo con el código que da Elysium Móvil, con el nombre de siempre', () async {
+      elysium
+        ..instalado = true
+        ..respuesta = ok();
+      servidor.codigoValido = 'WXYZ2345';
+      expect(await probar(), ResultadoElysium.conectado);
+      final estado = contenedor.read(ecoProvider);
+      expect((estado.conectado, estado.nombre, estado.error), (true, 'Glaux (Móvil)', null));
+      expect((servidor.enCasa, servidor.nombre), (true, 'Glaux (Móvil)'));
+      expect(servidor.codigoValido, isNull, reason: 'el código es de un solo uso');
+      // Sin servidor en la respuesta: el de dentro.
+      expect(prefs.getString(kSrvEco), isNull);
+      expect(servidorGuardado(prefs), servidorDeDentro);
+      // Ya está en una casa: no vuelve a pedir.
+      expect(await probar(), ResultadoElysium.noToca);
+      expect(elysium.pedidos, 1);
+    });
+
+    test('Con el servidor de su casa (del QR del PC): lo guarda y lo usa', () async {
+      elysium
+        ..instalado = true
+        ..respuesta = ok(srv: 'https://abcd.supabase.co', k: clave);
+      servidor.codigoValido = 'WXYZ2345';
+      expect(await probar(), ResultadoElysium.conectado);
+      expect((prefs.getString(kSrvEco), prefs.getString(kClaveEco)), ('https://abcd.supabase.co', clave));
+      final s = servidorGuardado(prefs);
+      expect((s.url, s.clave, s.deDentro, s.claveSesion), ('https://abcd.supabase.co', clave, false, 'eco.sesion.abcd.supabase.co'));
+      expect(servidorDeDentro.claveSesion, 'grupos.sesion', reason: 'la sesión de siempre no se pierde');
+      // Uno guardado que no vale (a mano, de otra versión...): el de dentro.
+      await prefs.setString(kSrvEco, 'http://abcd.supabase.co');
+      expect(servidorGuardado(prefs), servidorDeDentro);
+    });
+
+    test('Si se desconectó a mano, no vuelve a entrar solo (con el botón, sí)', () async {
+      elysium
+        ..instalado = true
+        ..respuesta = ok();
+      servidor.codigoValido = 'WXYZ2345';
+      expect(await probar(), ResultadoElysium.conectado);
+      await eco().desconectar();
+      servidor.codigoValido = 'WXYZ2345';
+      expect(await probar(), ResultadoElysium.noToca);
+      elysium.avisar();
+      expect(await probar(), ResultadoElysium.noToca, reason: 'ni aunque Elysium Móvil avise');
+      expect(elysium.pedidos, 1);
+      expect(await probar(aMano: true), ResultadoElysium.conectado);
+      // Y desde ahí vuelve a ser como siempre.
+      await eco().desconectar();
+      servidor.codigoValido = 'ABCD2345'; // un código sacado desde otro aparato
+      await eco().unirse('ABCD2345', 'Glaux (Móvil)');
+      expect(prefs.getBool('eco.sinUnirseSolo'), isNull, reason: 'al conectar a mano se olvida');
+    });
+
+    test('Elysium Móvil sin casa: no insiste hasta que avise o pase un rato', () async {
+      elysium
+        ..instalado = true
+        ..respuesta = const RespuestaCasa(EstadoCasa.sinCasa);
+      expect(await probar(), ResultadoElysium.sinCasa);
+      expect(await probar(), ResultadoElysium.noToca);
+      expect(elysium.pedidos, 1);
+      // Entra en una casa con el QR y avisa (CASA_LISTA).
+      elysium
+        ..respuesta = ok()
+        ..avisar();
+      servidor.codigoValido = 'WXYZ2345';
+      expect(await probar(), ResultadoElysium.conectado);
+      expect(elysium.pedidos, 2);
+    });
+
+    test('Si Elysium Móvil pide esperar, espera; si no contesta, también', () async {
+      elysium
+        ..instalado = true
+        ..respuesta = const RespuestaCasa(EstadoCasa.espera, reintentar: Duration(seconds: 90));
+      expect(await probar(), ResultadoElysium.espera);
+      expect(await probar(), ResultadoElysium.noToca);
+      expect(await probar(aMano: true), ResultadoElysium.espera, reason: 'con el botón se prueba ya');
+      elysium.respuesta = null;
+      expect(await probar(aMano: true), ResultadoElysium.sinRespuesta);
+      expect(elysium.pedidos, 3);
+    });
+
+    test('Si el servidor no acepta el código, lo dice y no insiste', () async {
+      elysium
+        ..instalado = true
+        ..respuesta = ok();
+      servidor.codigoValido = null; // caducado
+      expect(await probar(), ResultadoElysium.fallo);
+      final estado = contenedor.read(ecoProvider);
+      expect((estado.conectado, estado.error), (false, 'Ese código no vale o ha caducado. Pide uno nuevo.'));
+      expect(await probar(), ResultadoElysium.noToca);
+      expect(elysium.pedidos, 1);
+    });
+
+    test('Ya en una casa: si Elysium Móvil está en otra, lo apunta y no se cambia solo', () async {
+      await eco().crear('Glaux (Móvil)');
+      elysium.instalado = true;
+
+      // Sin aviso no pregunta.
+      elysium.respuesta = ok(casa: 'casa-2');
+      expect(await probar(), ResultadoElysium.noToca);
+      expect(elysium.pedidos, 0);
+
+      // La misma casa: nada.
+      elysium
+        ..respuesta = ok(casa: 'casa-1')
+        ..avisar();
+      expect(await probar(), ResultadoElysium.yaEsta);
+      expect(contenedor.read(ecoProvider).otraCasa, isNull);
+
+      // Otra casa: lo apunta.
+      elysium
+        ..respuesta = ok(casa: 'casa-2')
+        ..avisar();
+      expect(await probar(), ResultadoElysium.otraCasa);
+      expect(contenedor.read(ecoProvider).otraCasa, 'casa-2');
+      expect((servidor.enCasa, contenedor.read(ecoProvider).conectado), (true, true));
+
+      // Con el botón se pasa a la de Elysium Móvil.
+      servidor.codigoValido = 'WXYZ2345';
+      expect(await probar(aMano: true), ResultadoElysium.conectado);
+      final estado = contenedor.read(ecoProvider);
+      expect((estado.conectado, estado.otraCasa, servidor.enCasa), (true, null, true));
+    });
+
+    test('Si Elysium Móvil dice que no, se dice aparte (no es «no contesta»)', () async {
+      elysium
+        ..instalado = true
+        ..respuesta = const RespuestaCasa(EstadoCasa.no);
+      expect(await probar(aMano: true), ResultadoElysium.rechazado);
+      expect(await probar(), ResultadoElysium.noToca, reason: 'tampoco insiste');
+      expect(elysium.pedidos, 1);
+    });
+
+    test('Una respuesta que llegó tarde se usa sin volver a pedir', () async {
+      elysium
+        ..instalado = true
+        ..respuesta = null; // no contesta a tiempo
+      expect(await probar(), ResultadoElysium.sinRespuesta);
+      expect(await probar(), ResultadoElysium.noToca, reason: 'media hora de espera');
+      // Llega pasados los 15 s y queda guardada: se usa aunque tocara esperar.
+      elysium.tarde = ok();
+      servidor.codigoValido = 'WXYZ2345';
+      expect(await probar(), ResultadoElysium.conectado);
+      expect(elysium.pedidos, 1, reason: 'no vuelve a pedir');
+      expect(servidor.enCasa, isTrue);
+    });
+
+    test('Si el código no vale, el servidor vuelve a ser el de antes', () async {
+      elysium
+        ..instalado = true
+        ..respuesta = ok(srv: 'https://abcd.supabase.co', k: clave);
+      servidor.codigoValido = null;
+      expect(await probar(aMano: true), ResultadoElysium.fallo);
+      expect(prefs.getString(kSrvEco), isNull);
+      expect(servidorGuardado(prefs), servidorDeDentro, reason: '«Tengo un código» va al de siempre');
+
+      // Y si ya tenía uno guardado, vuelve a ese.
+      await prefs.setString(kSrvEco, 'https://viejo.supabase.co');
+      await prefs.setString(kClaveEco, clave);
+      expect(await probar(aMano: true), ResultadoElysium.fallo);
+      expect((prefs.getString(kSrvEco), prefs.getString(kClaveEco)), ('https://viejo.supabase.co', clave));
+    });
+
+    test('Cambiar de casa con un código que no vale: se queda en la de antes', () async {
+      await eco().crear('Glaux (Móvil)');
+      elysium
+        ..instalado = true
+        ..respuesta = ok(casa: 'casa-2');
+      servidor.codigoValido = null; // caducado
+      expect(await probar(aMano: true), ResultadoElysium.fallo);
+      final estado = contenedor.read(ecoProvider);
+      expect((estado.conectado, servidor.enCasa), (true, true), reason: 'no sale de la casa de antes para nada');
+      expect(prefs.getBool('eco.conectado'), isTrue);
+      expect(estado.error, 'Ese código no vale o ha caducado. Pide uno nuevo.');
+    });
+
+    test('La misma casa con otra clave pública del mismo proyecto: ya está', () async {
+      elysium
+        ..instalado = true
+        ..respuesta = ok(srv: 'https://abcd.supabase.co', k: clave);
+      servidor.codigoValido = 'WXYZ2345';
+      expect(await probar(), ResultadoElysium.conectado);
+      elysium
+        ..respuesta = ok(srv: 'https://abcd.supabase.co', k: 'sb_publishable_otraclavedelmismoproyecto99')
+        ..avisar();
+      expect(await probar(), ResultadoElysium.yaEsta);
+      expect(contenedor.read(ecoProvider).otraCasa, isNull);
+    });
+
+    test('Un aviso mientras está probando: vuelve a mirar al acabar', () async {
+      elysium
+        ..instalado = true
+        ..respuesta = const RespuestaCasa(EstadoCasa.sinCasa)
+        ..retener = Completer<void>();
+      final primero = probar();
+      await pumpEventQueue();
+      expect(elysium.pedidos, 1);
+      // Elysium Móvil entra en una casa mientras tanto y avisa (CASA_LISTA).
+      elysium
+        ..respuesta = ok()
+        ..avisar();
+      expect(await probar(), ResultadoElysium.noToca, reason: 'ya hay uno en marcha');
+      servidor.codigoValido = 'WXYZ2345';
+      elysium.retener!.complete();
+      expect(await primero, ResultadoElysium.sinCasa);
+      await pumpEventQueue();
+      expect(elysium.pedidos, 2, reason: 'el aviso no se ha perdido');
+      expect(contenedor.read(ecoProvider).conectado, isTrue);
+      eco().callar();
+    });
+
+    test('Abrir «Enlaza tu PC»', () async {
+      expect(await eco().abrirEnlazar(), 'falta');
+      elysium.instalado = true;
+      expect(await eco().abrirEnlazar(), 'enlazar');
+      expect(elysium.enlazados, 1);
+    });
+  });
+
+  group('Lo que contesta Elysium Móvil', () {
+    test('Solo servidores https de Supabase', () {
+      expect(servidorValido('https://abcd.supabase.co'), 'https://abcd.supabase.co');
+      expect(servidorValido('https://ABCD.supabase.co/'), 'https://abcd.supabase.co');
+      expect(servidorValido('https://abcd.supabase.co:443'), 'https://abcd.supabase.co');
+      for (final malo in [
+        'http://abcd.supabase.co',
+        'https://supabase.co',
+        'https://abcd.supabase.co.otro.com',
+        'https://abcdsupabase.co',
+        'https://otro.com/abcd.supabase.co',
+        'https://yo@abcd.supabase.co',
+        'https://abcd.supabase.co:8443',
+        'https://abcd.supabase.co/rest/v1',
+        'https://abcd.supabase.co?x=1',
+        'https://abcd.supabase.co#x',
+        'abcd.supabase.co',
+        '',
+        null,
+      ]) {
+        expect(servidorValido(malo), isNull, reason: '$malo');
+      }
+    });
+
+    test('El servidor falso de las pruebas solo vale en una APK de pruebas, y solo ese', () {
+      const falso = 'http://10.0.2.2:54321';
+      expect(kEcoPrueba, isEmpty, reason: 'las pruebas no llevan --dart-define=ECO_PRUEBA');
+      expect(servidorValido(falso), isNull);
+      expect(servidorValido(falso, prueba: falso), falso);
+      expect(servidorValido('http://10.0.2.2:54322', prueba: falso), isNull);
+      expect(servidorValido('http://10.0.2.2:54321/rest', prueba: falso), isNull);
+      expect(servidorValido('https://abcd.supabase.co', prueba: falso), 'https://abcd.supabase.co');
+    });
+
+    test('La respuesta: con ok, código y casa; si trae servidor, que valga y con su clave', () {
+      const clave = 'sb_publishable_abcdefghijklmnopqrstuvwxyz012345';
+      final r = RespuestaCasa.deMapa({
+        'estado': 'ok', 'codigo': 'WXYZ2345', 'casa': 'casa-1', 'caduca': 1767052800000, //
+        'srv': 'https://abcd.supabase.co', 'k': clave, 'reintentar': 0,
+      });
+      expect((r.estado, r.codigo, r.casa, r.srv, r.k, r.reintentar), (EstadoCasa.ok, 'WXYZ2345', 'casa-1', 'https://abcd.supabase.co', clave, null));
+      expect(r.caduca, DateTime.fromMillisecondsSinceEpoch(1767052800000));
+      expect(RespuestaCasa.deMapa({'estado': 'ok', 'codigo': 'WXYZ2345', 'casa': 'casa-1'}).srv, isNull);
+      for (final malo in <Map<Object?, Object?>>[
+        {'estado': 'ok', 'casa': 'casa-1'},
+        {'estado': 'ok', 'codigo': 'WXYZ2345'},
+        {'estado': 'ok', 'codigo': 'WXYZ2345', 'casa': 'casa-1', 'srv': 'https://otro.com', 'k': clave},
+        {'estado': 'ok', 'codigo': 'WXYZ2345', 'casa': 'casa-1', 'srv': 'https://abcd.supabase.co'},
+        {'estado': 'ok', 'codigo': 'WXYZ2345', 'casa': 'casa-1', 'k': clave}, // srv y k, juntos o ninguno
+        {'estado': 'raro'},
+        {},
+      ]) {
+        expect(RespuestaCasa.deMapa(malo).estado, EstadoCasa.no, reason: '$malo');
+      }
+      final espera = RespuestaCasa.deMapa({'estado': 'espera', 'reintentar': 60000, 'codigo': 'WXYZ2345'});
+      expect((espera.estado, espera.reintentar, espera.codigo), (EstadoCasa.espera, const Duration(minutes: 1), null));
+      expect(RespuestaCasa.deMapa({'estado': 'sin_casa'}).estado, EstadoCasa.sinCasa);
+      expect(RespuestaCasa.deMapa({'estado': 'sin_red'}).estado, EstadoCasa.sinRed);
+    });
+
+    test('Por el canal de Android: pide, espera la respuesta y oye los avisos', () async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      const canal = MethodChannel('glaux/casa');
+      final mensajero = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      final llamadas = <String>[];
+      var vueltas = 0;
+      mensajero.setMockMethodCallHandler(canal, (c) async {
+        llamadas.add(c.method);
+        return switch (c.method) {
+          'listo' => true,
+          'pedir' => 'id-1',
+          'respuesta' when (c.arguments as Map)['id'] == 'id-1' && ++vueltas >= 3 => {'estado': 'ok', 'codigo': 'WXYZ2345', 'casa': 'casa-1'},
+          'respuesta' => null,
+          'aviso' => true,
+          'enlazar' => 'abrir',
+          _ => null,
+        };
+      });
+      addTearDown(() => mensajero.setMockMethodCallHandler(canal, null));
+      final e = EnlaceElysiumAndroid(espera: const Duration(milliseconds: 200), cadaCuanto: const Duration(milliseconds: 5));
+      expect(await e.listo(), isTrue);
+      final r = await e.pedirCodigo();
+      expect((r?.estado, r?.codigo), (EstadoCasa.ok, 'WXYZ2345'));
+      expect(llamadas.where((m) => m == 'respuesta').length, 3);
+      expect(await e.aviso(), isTrue);
+      expect(await e.abrirEnlazar(), 'abrir');
+
+      // Sin respuesta a tiempo: null.
+      vueltas = -1000;
+      expect(await e.pedirCodigo(), isNull);
+
+      // CASA_LISTA con la app abierta.
+      final oido = e.avisos.first;
+      await mensajero.handlePlatformMessage('glaux/casa', const StandardMethodCodec().encodeMethodCall(const MethodCall('lista')), (_) {});
+      await oido.timeout(const Duration(seconds: 1));
+    });
+  });
+
+  test('Cada app de la casa con su nombre de ahora, también si se apuntó con el de antes', () {
+    String nombre(String tipo) => AparatoEco(usuario: 'u', tipo: tipo, nombre: 'x').queEs;
+    expect(nombre('ethia'), 'Ethia');
+    expect(nombre('kosmia'), 'Ethia');
+    expect(nombre('lucero'), 'Glaux');
+    expect(nombre('gym'), 'Nemeus');
+    expect(nombre('cristal'), 'Elysium, en el PC');
+    expect(nombre('movil'), 'Elysium, en el móvil');
   });
 
   test('El resumen: la semana de clases, lo pendiente, los hábitos y el estudio', () async {
@@ -358,9 +715,13 @@ void main() {
   });
 
   group('La pantalla', () {
+    // En el PC, el Mac y el iPhone (en Android lo enlaza Elysium Móvil: más abajo).
     testWidgets('Sin conectar invita a empezar; al empezar se ve conectado, con su código', (tester) async {
       final s = ServicioEcoMemoria(reloj: () => DateTime(2026, 11, 23, 18, 30));
-      await arrancar(tester, ahora: DateTime(2026, 11, 23, 18, 30), alto: 2400, mas: [servicioEcoProvider.overrideWithValue(s)]);
+      await arrancar(tester, ahora: DateTime(2026, 11, 23, 18, 30), alto: 2400, mas: [
+        servicioEcoProvider.overrideWithValue(s),
+        casaPorElysiumProvider.overrideWithValue(false),
+      ]);
       // Sin conectar no habla con el servidor.
       expect(s.preparados, 0);
       // Ajustes está en el menú de Glaux.
@@ -399,6 +760,127 @@ void main() {
       expect(find.text('ABCD 2345'), findsNothing);
       expect(find.text('este aparato'), findsNothing); // el subtítulo lleva más cosas
       expect(find.textContaining('este aparato'), findsOneWidget);
+    });
+
+    Future<void> abrirTusApps(WidgetTester tester) async {
+      await tester.tap(find.byTooltip('Menú'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.bySemanticsLabel(RegExp('^Ajustes')).last);
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(find.text('Tus apps conectadas'), 300, scrollable: find.byType(Scrollable).first);
+      await tester.tap(find.text('Tus apps conectadas'));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> darTiempo(WidgetTester tester) async {
+      for (var i = 0; i < 10; i++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 30)));
+        await tester.pump();
+      }
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('Android sin Elysium Móvil: no sale nada de la casa', (tester) async {
+      final s = ServicioEcoMemoria(reloj: () => DateTime(2026, 11, 23, 18, 30));
+      await arrancar(tester, ahora: DateTime(2026, 11, 23, 18, 30), alto: 2400, mas: [
+        servicioEcoProvider.overrideWithValue(s),
+        enlaceElysiumProvider.overrideWithValue(ElysiumFalso(instalado: false)),
+      ]);
+      await tester.tap(find.byTooltip('Menú'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.bySemanticsLabel(RegExp('^Ajustes')).last);
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(find.text('Ver la guía otra vez'), 300, scrollable: find.byType(Scrollable).first);
+      expect(find.text('Tus apps conectadas'), findsNothing);
+      expect(find.text('Empezar aquí'), findsNothing);
+      expect(s.preparados, 0);
+    });
+
+    testWidgets('Android con Elysium Móvil: entra con él; si aún no tiene casa, «Enlazar con tu PC»', (tester) async {
+      final s = ServicioEcoMemoria(reloj: () => DateTime(2026, 11, 23, 18, 30));
+      final e = ElysiumFalso(respuesta: const RespuestaCasa(EstadoCasa.sinCasa));
+      await arrancar(tester, ahora: DateTime(2026, 11, 23, 18, 30), alto: 2400, mas: [
+        servicioEcoProvider.overrideWithValue(s),
+        enlaceElysiumProvider.overrideWithValue(e),
+      ]);
+      // Al abrir la app ya lo ha probado solo una vez (Elysium Móvil aún sin casa).
+      expect(e.pedidos, 1);
+      await abrirTusApps(tester);
+      expect(find.text('Empezar aquí'), findsNothing);
+      expect(find.text('Tu PC'), findsOneWidget);
+      expect(find.text('Tengo un código'), findsOneWidget, reason: 'siempre queda el código a mano');
+
+      await tester.tap(find.text('Entrar con Elysium Móvil'));
+      await tester.pumpAndSettle();
+      expect(e.pedidos, 2);
+      await tester.tap(find.text('Enlazar con tu PC'));
+      await tester.pumpAndSettle();
+      expect(e.enlazados, 1);
+
+      // Ya enlazado en Elysium Móvil: entra con su código, sin escribir nada.
+      e.respuesta = const RespuestaCasa(EstadoCasa.ok, codigo: 'WXYZ2345', casa: 'casa-1');
+      s.codigoValido = 'WXYZ2345';
+      await tester.tap(find.text('Ya está, entrar'));
+      await darTiempo(tester);
+      expect(find.text('Conectado como «Glaux (Móvil)»'), findsOneWidget);
+      expect((s.enCasa, s.nombre), (true, 'Glaux (Móvil)'));
+      // Ninguna dirección a la vista.
+      expect(find.textContaining(RegExp(r'\d+\.\d+\.\d+\.\d+|supabase\.co')), findsNothing);
+    });
+
+    testWidgets('Elysium Móvil no contesta (una versión de antes): entra con el código de 8 letras', (tester) async {
+      final s = ServicioEcoMemoria(reloj: () => DateTime(2026, 11, 23, 18, 30));
+      final e = ElysiumFalso(); // instalado, pero no contesta a CASA_PEDIR
+      await arrancar(tester, ahora: DateTime(2026, 11, 23, 18, 30), alto: 2400, mas: [
+        servicioEcoProvider.overrideWithValue(s),
+        enlaceElysiumProvider.overrideWithValue(e),
+      ]);
+      await abrirTusApps(tester);
+      await tester.tap(find.text('Entrar con Elysium Móvil'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Elysium Móvil no ha contestado'), findsWidgets);
+
+      s.codigoValido = 'ABCD2345';
+      await tester.tap(find.text('Tengo un código'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.widgetWithText(TextField, 'Código (8 letras y números)'), 'abcd 2345');
+      await tester.pump();
+      await tester.tap(find.text('Conectar'));
+      await darTiempo(tester);
+      expect(find.text('Conectado como «Glaux (Móvil)»'), findsOneWidget);
+      expect(s.codigoValido, isNull);
+    });
+
+    testWidgets('Si Elysium Móvil está en otra casa: «Elysium está en otra casa · Cambiar»', (tester) async {
+      final s = ServicioEcoMemoria(reloj: () => DateTime(2026, 11, 23, 18, 30))..enCasa = true;
+      final e = ElysiumFalso(respuesta: const RespuestaCasa(EstadoCasa.ok, codigo: 'WXYZ2345', casa: 'casa-2'))..avisado = true;
+      await arrancar(
+        tester,
+        ahora: DateTime(2026, 11, 23, 18, 30),
+        alto: 2400,
+        guardado: {
+          'perfil.nombre': 'Lucía',
+          'perfil.bienvenidaCompletada': true,
+          claveAvisoEthia: true,
+          'eco.conectado': true,
+          'eco.casa': 'casa-1',
+          'eco.nombre': 'Glaux (Móvil)',
+        },
+        mas: [servicioEcoProvider.overrideWithValue(s), enlaceElysiumProvider.overrideWithValue(e)],
+      );
+      await abrirTusApps(tester);
+      expect(find.text('Elysium está en otra casa'), findsOneWidget);
+      expect(s.enCasa, isTrue, reason: 'no se cambia solo');
+
+      s.codigoValido = 'WXYZ2345';
+      await tester.tap(find.widgetWithText(TextButton, 'Cambiar'));
+      await tester.pumpAndSettle();
+      expect(find.text('¿Cambiar a la casa de Elysium Móvil?'), findsOneWidget);
+      await tester.tap(find.widgetWithText(TextButton, 'Cambiar').last);
+      await darTiempo(tester);
+      expect(find.text('Elysium está en otra casa'), findsNothing);
+      expect(find.text('Conectado como «Glaux (Móvil)»'), findsOneWidget);
+      expect(s.codigoValido, isNull, reason: 'ha entrado con el código de Elysium Móvil');
     });
   });
 }

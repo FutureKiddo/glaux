@@ -125,7 +125,7 @@ class AvisosPage extends ConsumerWidget {
                 interruptor(Symbols.warning_rounded, 'Asignaturas en peligro',
                     'Los domingos, si alguna va por debajo de 5', a.peligro,
                     (v) => notificador.cambiar(a.copyWith(peligro: v))),
-                // Los avisos de los hábitos los da Kosmia.
+                // Los avisos de los hábitos los da Ethia.
                 if (habitosEnGlaux)
                   interruptor(Symbols.local_fire_department_rounded, 'Hábitos',
                       'A su hora, si les has puesto hora y aviso', a.habitos, (v) => notificador.cambiar(a.copyWith(habitos: v))),

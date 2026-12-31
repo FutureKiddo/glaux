@@ -6,7 +6,7 @@
 // Quedan en test_redes/tienda/ (se copian a tienda-nueva/glaux/capturas).
 import 'package:app_estudios/app.dart';
 import 'package:app_estudios/core/formato.dart';
-import 'package:app_estudios/features/habitos/tarjeta_kosmia.dart' show claveAvisoKosmia;
+import 'package:app_estudios/features/habitos/tarjeta_ethia.dart' show claveAvisoEthia;
 import 'package:app_estudios/features/hoy/inicio_g.dart';
 import 'package:flutter/widgets.dart' show Size;
 import 'package:flutter_test/flutter_test.dart';
@@ -24,12 +24,12 @@ Future<void> movil(WidgetTester tester) async {
     tarde,
     ancho: 360,
     alto: 780,
-    // Los avisos que salen una vez ya se cerraron: «Tus hábitos ahora viven en Kosmia» y la
+    // Los avisos que salen una vez ya se cerraron: «Tus hábitos ahora viven en Ethia» y la
     // sugerencia del modo exámenes («No, gracias» ese mismo martes).
     guardado: const {
       'perfil.nombre': 'Lucía',
       'perfil.bienvenidaCompletada': true,
-      claveAvisoKosmia: true,
+      claveAvisoEthia: true,
       'examenes.sugerenciaCerrada': '2026-10-13T00:00:00.000',
     },
   );
@@ -47,7 +47,7 @@ void main() {
   testWidgets('01 Hoy', (tester) async {
     await movil(tester);
     expect(find.byType(CirculosAbajo), findsOneWidget);
-    expect(find.text('Tus hábitos ahora viven en Kosmia'), findsNothing);
+    expect(find.text('Tus hábitos ahora viven en Ethia'), findsNothing);
     await foto('01-hoy');
   });
 

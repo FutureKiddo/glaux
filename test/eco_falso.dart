@@ -2,6 +2,7 @@
 // Imita lo que hace supabase/ecosistema.sql para una sola casa.
 import 'dart:async';
 
+import 'package:app_estudios/features/ecosistema/casa_elysium.dart';
 import 'package:app_estudios/features/ecosistema/modelos.dart';
 import 'package:app_estudios/features/ecosistema/servicio_eco.dart';
 
@@ -167,4 +168,66 @@ class ServicioEcoMemoria implements ServicioEco {
 
   @override
   Stream<void> avisos(String casa) => _avisos.stream;
+}
+
+/// Un Elysium Móvil de mentira (contrato CASA v1): contesta lo que diga [respuesta].
+class ElysiumFalso implements EnlaceElysium {
+  ElysiumFalso({this.instalado = true, this.respuesta});
+
+  bool instalado;
+  RespuestaCasa? respuesta;
+
+  /// Una respuesta que llegó tarde (pasados los 15 s) y espera a que Glaux la recoja.
+  RespuestaCasa? tarde;
+
+  /// Si está, pedirCodigo no contesta hasta que se complete (Elysium Móvil tarda).
+  Completer<void>? retener;
+
+  /// Ha llegado un CASA_LISTA (se gasta al mirarlo, como en Casa.kt).
+  bool avisado = false;
+  var pedidos = 0;
+  var enlazados = 0;
+  final _avisos = StreamController<void>.broadcast();
+
+  /// Elysium Móvil acaba de entrar en una casa.
+  void avisar() {
+    avisado = true;
+    _avisos.add(null);
+  }
+
+  @override
+  Future<bool> listo() async => instalado;
+
+  @override
+  Future<RespuestaCasa?> pedirCodigo() async {
+    if (!instalado) return null;
+    pedidos++;
+    final r = respuesta;
+    if (retener != null) await retener!.future;
+    return r;
+  }
+
+  @override
+  Future<RespuestaCasa?> guardada() async {
+    final t = tarde;
+    tarde = null;
+    return t;
+  }
+
+  @override
+  Future<bool> aviso() async {
+    final a = avisado;
+    avisado = false;
+    return a;
+  }
+
+  @override
+  Stream<void> get avisos => _avisos.stream;
+
+  @override
+  Future<String> abrirEnlazar() async {
+    if (!instalado) return 'falta';
+    enlazados++;
+    return 'enlazar';
+  }
 }

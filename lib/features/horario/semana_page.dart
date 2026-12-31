@@ -25,7 +25,7 @@ class VistaSemanaNotifier extends Notifier<VistaSemana> {
   @override
   VistaSemana build() => VistaSemana.horario;
 
-  // Los hábitos viven en Kosmia: quien pida esa vista (un atajo, un aviso viejo) ve el horario.
+  // Los hábitos viven en Ethia: quien pida esa vista (un atajo, un aviso viejo) ve el horario.
   void ir(VistaSemana vista) => state = vista == VistaSemana.habitos && !habitosEnGlaux ? VistaSemana.horario : vista;
 }
 

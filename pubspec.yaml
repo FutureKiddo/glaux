@@ -5,7 +5,7 @@ publish_to: 'none'
 
 # versión+número de compilación. Súbelos cada vez que compartas una APK nueva
 # (por ejemplo 1.0.1+2) para que Android la acepte como actualización.
-version: 2.3.0+32
+version: 2.4.0+33
 
 environment:
   sdk: ^3.13.5

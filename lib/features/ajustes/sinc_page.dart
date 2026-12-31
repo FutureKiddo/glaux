@@ -181,7 +181,7 @@ class _SincPageState extends ConsumerState<SincPage> {
     final conexion = ConexionSinc.leer(texto);
     if (conexion == null) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-        content: Text('Ese código no vale. Tiene que ser como 192.168.1.20:53123 · 482193'),
+        content: Text('Ese código no vale. Cópialo tal cual del otro aparato: «¿Sin cámara? Código para escribir a mano».'),
       ));
       return;
     }
@@ -467,7 +467,7 @@ class _DialogoCodigoState extends State<_DialogoCodigo> {
         controller: _texto,
         autofocus: true,
         decoration: InputDecoration(
-          hintText: '192.168.1.20:53123 · 482193',
+          hintText: 'El código del otro aparato',
           // pegado tal cual, desde el otro aparato o un mensaje
           suffixIcon: IconButton(
             tooltip: 'Pegar',
@@ -490,14 +490,24 @@ class _DialogoCodigoState extends State<_DialogoCodigo> {
 }
 
 /// El QR de una conexión (sincronizar o pasar apuntes) y su código para escribirlo a mano.
-class CodigoConexion extends StatelessWidget {
+/// El código lleva la dirección del aparato en la Wi-Fi: va plegado, solo para quien no tiene cámara
+/// (ninguna pantalla enseña direcciones ni puertos a la vista).
+class CodigoConexion extends StatefulWidget {
   const CodigoConexion({super.key, required this.conexion});
 
   final ConexionSinc conexion;
 
   @override
+  State<CodigoConexion> createState() => _CodigoConexionState();
+}
+
+class _CodigoConexionState extends State<CodigoConexion> {
+  var _abierto = false;
+
+  @override
   Widget build(BuildContext context) {
     final c = context.colores;
+    final conexion = widget.conexion;
     return Column(
       children: [
         Container(
@@ -511,28 +521,36 @@ class CodigoConexion extends StatelessWidget {
             dataModuleStyle: const QrDataModuleStyle(dataModuleShape: QrDataModuleShape.circle, color: Color(0xFF17151C)),
           ),
         ),
-        const SizedBox(height: 18),
-        Text('¿Sin cámara? Escribe este código:', style: context.textos.bodySmall!.copyWith(color: c.textoSecundario)),
-        const SizedBox(height: 4),
-        FittedBox(
-          fit: BoxFit.scaleDown,
-          child: SelectableText(conexion.codigo, style: context.textos.titleLarge, maxLines: 1),
-        ),
-        const SizedBox(height: 6),
+        const SizedBox(height: 12),
         TextButton.icon(
-          onPressed: () {
-            Clipboard.setData(ClipboardData(text: conexion.codigo));
-            ScaffoldMessenger.maybeOf(context)?.showSnackBar(const SnackBar(content: Text('Código copiado')));
-          },
-          icon: const Icon(Symbols.content_copy_rounded),
-          label: const Text('Copiar el código'),
+          onPressed: () => setState(() => _abierto = !_abierto),
+          icon: Icon(_abierto ? Symbols.expand_less_rounded : Symbols.expand_more_rounded),
+          label: const Text('¿Sin cámara? Código para escribir a mano'),
         ),
+        if (_abierto) ...[
+          Text('Escríbelo en el otro aparato: «Escribir el código a mano».',
+              textAlign: TextAlign.center, style: context.textos.bodySmall!.copyWith(color: c.textoSecundario)),
+          const SizedBox(height: 4),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: SelectableText(conexion.codigo, style: context.textos.titleLarge, maxLines: 1),
+          ),
+          const SizedBox(height: 6),
+          TextButton.icon(
+            onPressed: () {
+              Clipboard.setData(ClipboardData(text: conexion.codigo));
+              ScaffoldMessenger.maybeOf(context)?.showSnackBar(const SnackBar(content: Text('Código copiado')));
+            },
+            icon: const Icon(Symbols.content_copy_rounded),
+            label: const Text('Copiar el código'),
+          ),
+        ],
       ],
     );
   }
 }
 
-/// Pide el código de otro aparato escrito a mano ("192.168.1.20:53123 · 482193").
+/// Pide el código de otro aparato escrito a mano (el de «¿Sin cámara? Código para escribir a mano»).
 Future<String?> escribirCodigo(BuildContext context) =>
     showDialog<String>(context: context, builder: (_) => const _DialogoCodigo());
 

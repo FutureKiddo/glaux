@@ -9,7 +9,7 @@ import 'package:app_estudios/app.dart';
 import 'package:app_estudios/core/formato.dart';
 import 'package:app_estudios/escritorio/asignaturas_pc.dart' show AsignaturasPc;
 import 'package:app_estudios/escritorio/barras.dart' show BarraLateral;
-import 'package:app_estudios/features/habitos/tarjeta_kosmia.dart' show claveAvisoKosmia;
+import 'package:app_estudios/features/habitos/tarjeta_ethia.dart' show claveAvisoEthia;
 import 'package:app_estudios/features/pomodoro/pomodoro_provider.dart' show pomodoroProvider;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
@@ -42,7 +42,7 @@ Future<void> enWindows(WidgetTester tester, Future<void> Function() cuerpo) asyn
       guardado: const {
         'perfil.nombre': 'Lucía',
         'perfil.bienvenidaCompletada': true,
-        claveAvisoKosmia: true,
+        claveAvisoEthia: true,
         'examenes.sugerenciaCerrada': '2026-10-13T00:00:00.000',
       },
     );

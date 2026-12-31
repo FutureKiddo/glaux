@@ -29,18 +29,19 @@ object Elysium {
     private const val PREFS = "HomeWidgetPreferences"
     private const val LIMITE = 100 * 1024
 
+    /** Elysium mira quién le manda algo por el creador de este PendingIntent (no se puede falsear). */
+    fun quien(ctx: Context): PendingIntent = PendingIntent.getBroadcast(
+        ctx, 0, Intent("com.nocheconfy.elysium.QUIEN").setPackage(ctx.packageName),
+        PendingIntent.FLAG_IMMUTABLE,
+    )
+
     /** Le manda a Elysium lo último para sus widgets. Si Elysium no está, no pasa nada. */
     fun enviar(ctx: Context, datos: JSONObject, imagen: ByteArray? = null) {
-        // Elysium mira quién manda por el creador de este PendingIntent (no se puede falsear).
-        val quien = PendingIntent.getBroadcast(
-            ctx, 0, Intent("com.nocheconfy.elysium.QUIEN").setPackage(ctx.packageName),
-            PendingIntent.FLAG_IMMUTABLE,
-        )
         val i = Intent("com.nocheconfy.elysium.DATOS")
             .setPackage(PAQUETE)
             .addFlags(Intent.FLAG_INCLUDE_STOPPED_PACKAGES)
             .putExtra("version", 1)
-            .putExtra("quien", quien)
+            .putExtra("quien", quien(ctx))
             .putExtra("datos", datos.toString())   // como mucho 100 KB
         if (imagen != null) i.putExtra("imagen", imagen) // solo Apolus: JPEG, 320 px, como mucho 150 KB
         ctx.sendBroadcast(i)

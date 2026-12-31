@@ -15,20 +15,21 @@ import 'package:share_plus/share_plus.dart';
 class ServicioCompartir {
   static const _canal = MethodChannel('glaux/compartir');
 
-  /// Lleva los hábitos ([json] en el formato glaux.habitos) a Kosmia. Devuelve 'traer' (Kosmia los
-  /// recibe), 'abrir' (Kosmia es de antes: hay que pasárselos por el portapapeles) o 'falta' (no está).
-  Future<String> llevarAKosmia(String json) async {
+  /// Lleva los hábitos ([json] en el formato glaux.habitos) a Ethia o, si no está, a la Kosmia de antes
+  /// (la misma app con su nombre viejo). Devuelve 'traer' (los recibe), 'abrir' (es una Kosmia de antes
+  /// de eso: hay que pasárselos por el portapapeles) o 'falta' (no está ninguna).
+  Future<String> llevarAEthia(String json) async {
     try {
-      return await _canal.invokeMethod<String>('llevarAKosmia', {'json': json}) ?? 'falta';
+      return await _canal.invokeMethod<String>('llevarAEthia', {'json': json}) ?? 'falta';
     } on Object {
       return 'falta';
     }
   }
 
-  /// Abre Kosmia (false si no está).
-  Future<bool> abrirKosmia() async {
+  /// Abre Ethia, o la Kosmia de antes (false si no está ninguna).
+  Future<bool> abrirEthia() async {
     try {
-      return await _canal.invokeMethod<bool>('abrirKosmia') ?? false;
+      return await _canal.invokeMethod<bool>('abrirEthia') ?? false;
     } on Object {
       return false;
     }

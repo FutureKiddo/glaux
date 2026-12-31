@@ -70,7 +70,7 @@ void main() {
     expect(tiene('rachaEstudio7'), isTrue);
     expect(tiene('objetivo5'), isTrue);
     expect(tiene('nota10'), isTrue);
-    // Los logros de hábitos solo salen con los hábitos en Glaux (ahora viven en Kosmia).
+    // Los logros de hábitos solo salen con los hábitos en Glaux (ahora viven en Ethia).
     expect(logros.any((l) => l.id.startsWith('habito')), habitosEnGlaux);
     expect(logros.any((l) => l.id.startsWith('diario') || l.id.startsWith('libros')), isFalse);
   });

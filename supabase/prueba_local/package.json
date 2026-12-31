@@ -6,7 +6,13 @@
   "scripts": {
     "prueba": "node prueba_ecosistema.mjs ../ecosistema.sql",
     "kosmia": "node prueba_kosmia.mjs",
-    "renombrar": "node prueba_renombrar.mjs"
+    "renombrar": "node prueba_renombrar.mjs",
+    "renombrar-todo": "node prueba_renombrar.mjs ecosistema --buzon && node prueba_renombrar.mjs kosmia --buzon && node prueba_renombrar.mjs renombrar-25-12 --buzon",
+    "buzon": "node prueba_buzon.mjs ../ecosistema.sql ../buzon.sql",
+    "buzon-renombrar": "node prueba_buzon.mjs ../ecosistema.sql ../renombrar.sql ../buzon.sql",
+    "buzon-antes": "node prueba_buzon.mjs ../ecosistema.sql ../buzon.sql ../renombrar.sql",
+    "instalar": "node hacer_instalar.mjs && node prueba_buzon.mjs ../instalar.sql && node prueba_buzon.mjs ../instalar.sql --estricto",
+    "renombrar-instalar": "node hacer_instalar.mjs && node prueba_renombrar.mjs instalar --buzon"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.5.17"

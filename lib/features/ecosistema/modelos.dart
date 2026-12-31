@@ -3,12 +3,21 @@
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/plataforma.dart';
+
 /// Glaux en el servidor del ecosistema (antes 'lucero'; el servidor copia lo viejo a lo nuevo y al
 /// revés mientras haya apps sin actualizar, así que aquí solo se usan los nombres nuevos).
 const tipoGlaux = 'glaux';
 
 /// La clave del resumen que publica el Glaux principal (antes 'lucero.resumen').
 const claveResumenGlaux = 'glaux.resumen';
+
+/// El nombre que propone Glaux para este aparato en la casa: «Glaux (Móvil)», «Glaux (Tablet)»,
+/// «Glaux (PC)»... El mismo a mano que al entrar solo con Elysium Móvil.
+String nombreGlauxPorDefecto({required double ladoCorto}) {
+  final n = nombreAparato(ladoCorto: ladoCorto).split(' ').last;
+  return 'Glaux (${n == 'PC' ? n : n[0].toUpperCase() + n.substring(1)})';
+}
 
 /// Algo ha ido mal, con un motivo que se puede enseñar tal cual.
 class ErrorEco implements Exception {
@@ -25,7 +34,8 @@ class AparatoEco {
 
   final String usuario;
 
-  /// lucero, cristal, bloqueador, launcher, jarvis, gym u otro.
+  /// glaux, elysium, nemeus, ethia, movil (Elysium Móvil), bloqueador, launcher, jarvis u otro, y los
+  /// nombres de antes (lucero, cristal, gym, kosmia) en aparatos aún sin actualizar.
   final String tipo;
   final String nombre;
   final DateTime? vistoEn;
@@ -37,27 +47,29 @@ class AparatoEco {
         vistoEn: j['visto_en'] == null ? null : DateTime.parse(j['visto_en'] as String).toLocal(),
       );
 
-  /// "Glaux", "Elysium, en el PC", "Kosmia"... Los tipos viejos ('lucero', 'cristal', 'gym') son de
+  /// "Glaux", "Elysium, en el PC", "Ethia"... Los tipos viejos ('lucero', 'cristal', 'gym') son de
   /// aparatos aún sin actualizar: son las mismas apps.
   String get queEs => switch (tipo) {
         'glaux' || 'lucero' => 'Glaux',
         'elysium' || 'cristal' => 'Elysium, en el PC',
+        'movil' => 'Elysium, en el móvil',
         'bloqueador' => 'Bloqueador',
         'launcher' => 'Launcher del móvil',
         'jarvis' => 'Jarvis',
         'nemeus' || 'gym' => 'Nemeus',
-        'kosmia' => 'Kosmia',
+        'ethia' || 'kosmia' => 'Ethia',
         _ => 'Otra app',
       };
 
   IconData get icono => switch (tipo) {
         'glaux' || 'lucero' => Symbols.dark_mode_rounded,
         'elysium' || 'cristal' => Symbols.desktop_windows_rounded,
+        'movil' => Symbols.smartphone_rounded,
         'bloqueador' => Symbols.block_rounded,
         'launcher' => Symbols.home_rounded,
         'jarvis' => Symbols.graphic_eq_rounded,
         'nemeus' || 'gym' => Symbols.fitness_center_rounded,
-        'kosmia' => Symbols.event_repeat_rounded,
+        'ethia' || 'kosmia' => Symbols.event_repeat_rounded,
         _ => Symbols.apps_rounded,
       };
 }

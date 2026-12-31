@@ -118,13 +118,13 @@ class TuPc extends ConsumerWidget {
               runSpacing: 10,
               children: [
                 BotonPc(
-                  texto: 'Hábitos en Kosmia',
+                  texto: 'Hábitos en Ethia',
                   icono: Symbols.event_repeat_rounded,
                   estilo: EstiloBotonPc.gris,
                   alTocar: () async {
                     final mensajero = ScaffoldMessenger.of(context);
-                    if (!await ref.read(compartirProvider).abrirKosmia()) {
-                      mensajero.showSnackBar(const SnackBar(content: Text('Tus hábitos viven ahora en Kosmia, y no está en este aparato.')));
+                    if (!await ref.read(compartirProvider).abrirEthia()) {
+                      mensajero.showSnackBar(const SnackBar(content: Text('Tus hábitos viven ahora en Ethia, y no está en este aparato.')));
                     }
                   },
                 ),

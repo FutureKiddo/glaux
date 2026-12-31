@@ -1,6 +1,6 @@
 // Ajustes › Exportar e importar: elegir qué partes sacar a un archivo (hábitos, horario,
 // extraescolares…) y traer las de un archivo sin borrar nada de lo tuyo. Sirve para pasar
-// tu rutina a otro móvil, a la tablet o a un amigo, y para los hábitos de Kosmia.
+// tu rutina a otro móvil, a la tablet o a un amigo, y para los hábitos de Ethia.
 import 'dart:convert';
 
 import 'package:file_picker/file_picker.dart';
@@ -50,7 +50,7 @@ class _ExportarPageState extends ConsumerState<ExportarPage> {
       );
       if (destino == null) return;
       ref.sonar(SonidoUi.terminar);
-      _aviso('Exportado. Ábrelo en otro móvil con «Importar» (o en Kosmia, si son hábitos).');
+      _aviso('Exportado. Ábrelo en otro móvil con «Importar» (o en Ethia, si son hábitos).');
     } on Object catch (e) {
       ref.sonar(SonidoUi.error);
       _aviso('No se ha podido exportar ($e)');
@@ -107,7 +107,7 @@ class _ExportarPageState extends ConsumerState<ExportarPage> {
           Text('Exportar e importar', style: tituloG(context, 38)),
           const SizedBox(height: 6),
           Text(
-            'Saca a un archivo solo lo que quieras y tráelo a otro móvil, a la tablet o a Kosmia. '
+            'Saca a un archivo solo lo que quieras y tráelo a otro móvil, a la tablet o a Ethia. '
             'Importar no borra nada: se suma a lo tuyo y lo que se llama igual se actualiza.',
             style: context.textos.bodyMedium!.copyWith(color: c.textoSecundario),
           ),
@@ -145,7 +145,7 @@ class _ExportarPageState extends ConsumerState<ExportarPage> {
                       Text('Importar', style: context.textos.titleSmall!.copyWith(fontWeight: FontWeight.w700, fontSize: 16)),
                       const SizedBox(height: 2),
                       Text(
-                        'Lo exportado aquí, una copia de seguridad entera (eliges qué partes) o los hábitos de Kosmia.',
+                        'Lo exportado aquí, una copia de seguridad entera (eliges qué partes) o los hábitos de Ethia.',
                         style: context.textos.bodySmall!.copyWith(color: c.textoSecundario),
                       ),
                     ],
@@ -231,7 +231,7 @@ class _HojaImportarState extends ConsumerState<_HojaImportar> {
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(p.deKosmia ? 'Hábitos de Kosmia' : 'Qué traer', style: tituloG(context, 30)),
+            Text(p.deEthia ? 'Hábitos de Ethia' : 'Qué traer', style: tituloG(context, 30)),
             const SizedBox(height: 4),
             Text(
               'Se suma a lo tuyo: lo que se llama igual que algo que ya tienes se actualiza.',

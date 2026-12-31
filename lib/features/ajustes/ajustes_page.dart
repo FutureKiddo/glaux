@@ -28,6 +28,7 @@ import '../horario/jornada_page.dart';
 import '../perfil/imagenes_perfil.dart';
 import '../perfil/perfil_provider.dart';
 import 'extension_page.dart';
+import '../ecosistema/casa_elysium.dart';
 import '../ecosistema/eco_provider.dart';
 import '../ecosistema/ecosistema_page.dart';
 import 'copia_page.dart';
@@ -47,6 +48,10 @@ class AjustesPage extends ConsumerWidget {
     final perfil = ref.watch(perfilProvider);
     final tema = ref.watch(ajustesTemaProvider);
     final c = context.colores;
+    // Tus apps conectadas: en Android solo con Elysium Móvil (o si ya está conectado, para poder salir).
+    final verCasa = !ref.watch(casaPorElysiumProvider) ||
+        ref.watch(ecoProvider).conectado ||
+        (ref.watch(elysiumListoProvider).value ?? false);
 
     return ConAurora(child: Scaffold(
       appBar: AppBar(title: const Text('Ajustes')),
@@ -174,34 +179,40 @@ class AjustesPage extends ConsumerWidget {
               ),
             ]),
           ],
-          const SizedBox(height: 20),
-          const TituloSeccion('Estudio'),
-          _Grupo(children: [
-            // Lucero con Cristal, el bloqueador, el launcher, Jarvis... (por internet).
-            ListTile(
-              leading: const Icon(Symbols.hub_rounded),
-              title: const Text('Tus apps conectadas'),
-              subtitle: Text(ref.watch(ecoProvider).conectado
-                  ? 'Conectado como «${ref.watch(ecoProvider).nombre}»'
-                  : 'Comparte tus tareas y tu horario con Elysium, el bloqueador y tus otras apps'),
-              trailing: const Icon(Symbols.chevron_right_rounded),
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(builder: (_) => const EcosistemaPage()),
-              ),
-            ),
-            // En el ordenador: la extensión que bloquea webs durante el Pomodoro
-            // (su código de 6 cifras también enlaza Cristal, el programa de escritorio).
-            if (esEscritorio)
-              ListTile(
-                leading: const Icon(Symbols.shield_lock_rounded),
-                title: const Text('Extensión del navegador'),
-                subtitle: const Text('Bloquea las webs que te distraen mientras haces un Pomodoro. Su código también enlaza Elysium'),
-                trailing: const Icon(Symbols.chevron_right_rounded),
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(builder: (_) => const ExtensionPage()),
+          // Glaux con Elysium, Ethia, Nemeus... (por internet). En Android solo si está Elysium
+          // Móvil, que es quien enlaza la casa (o si ya está conectado, para poder salir).
+          if (verCasa || esEscritorio) ...[
+            const SizedBox(height: 20),
+            const TituloSeccion('Estudio'),
+            _Grupo(children: [
+              if (verCasa)
+                ListTile(
+                  leading: const Icon(Symbols.hub_rounded),
+                  title: const Text('Tus apps conectadas'),
+                  subtitle: Text(ref.watch(ecoProvider).conectado
+                      ? 'Conectado como «${ref.watch(ecoProvider).nombre}»'
+                      : ref.watch(casaPorElysiumProvider)
+                          ? 'Enlaza Glaux con Elysium en el PC y con tus otras apps'
+                          : 'Comparte tus tareas y tu horario con Elysium, el bloqueador y tus otras apps'),
+                  trailing: const Icon(Symbols.chevron_right_rounded),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(builder: (_) => const EcosistemaPage()),
+                  ),
                 ),
-              ),
-          ]),
+              // En el ordenador: la extensión que bloquea webs durante el Pomodoro
+              // (su código de 6 cifras también enlaza Cristal, el programa de escritorio).
+              if (esEscritorio)
+                ListTile(
+                  leading: const Icon(Symbols.shield_lock_rounded),
+                  title: const Text('Extensión del navegador'),
+                  subtitle: const Text('Bloquea las webs que te distraen mientras haces un Pomodoro. Su código también enlaza Elysium'),
+                  trailing: const Icon(Symbols.chevron_right_rounded),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(builder: (_) => const ExtensionPage()),
+                  ),
+                ),
+            ]),
+          ],
           const SizedBox(height: 20),
           const TituloSeccion('Ayuda'),
           _Grupo(children: [

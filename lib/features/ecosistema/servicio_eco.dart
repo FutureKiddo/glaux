@@ -4,10 +4,25 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:http/http.dart' show ClientException;
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/nube.dart';
+import 'casa_elysium.dart' show servidorValido;
 import 'modelos.dart';
+
+/// El servidor de la casa de este aparato, si no es el de dentro: lo pasa Elysium Móvil con el
+/// código (contrato CASA v1). Es de este aparato: no va en la copia ni se sincroniza.
+const kSrvEco = 'eco.srv';
+const kClaveEco = 'eco.k';
+
+/// El servidor que usa este aparato: el guardado si vale, y si no, el de dentro.
+ServidorNube servidorGuardado(SharedPreferences p) {
+  final url = servidorValido(p.getString(kSrvEco));
+  final clave = p.getString(kClaveEco);
+  if (url == null || clave == null || clave.isEmpty) return servidorDeDentro;
+  return ServidorNube(url, clave);
+}
 
 abstract class ServicioEco {
   /// Abre la sesión anónima si aún no la hay.
@@ -52,10 +67,15 @@ abstract class ServicioEco {
 
 /// La de verdad, con Supabase.
 class ServicioEcoSupabase implements ServicioEco {
+  /// [servidor] dice a qué servidor hablar; se mira cada vez que se prepara.
+  ServicioEcoSupabase([ServidorNube Function()? servidor]) : _servidor = servidor ?? (() => servidorDeDentro);
+
+  final ServidorNube Function() _servidor;
+
   SupabaseClient get _db => Supabase.instance.client;
 
   @override
-  Future<void> preparar() => _intentar(prepararNube);
+  Future<void> preparar() => _intentar(() => prepararNube(_servidor()));
 
   @override
   Future<EstadoEco> hola({String? nombre}) => _intentar(() async {

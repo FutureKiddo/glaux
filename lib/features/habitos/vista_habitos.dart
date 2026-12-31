@@ -12,7 +12,7 @@ import '../../theme/tema_app.dart';
 import 'package:flutter/services.dart';
 
 import 'editor_habito.dart';
-import 'llevar_a_kosmia.dart';
+import 'llevar_a_ethia.dart';
 import 'habitos_provider.dart';
 import 'iconos_habito.dart';
 import 'modelos.dart';
@@ -159,20 +159,20 @@ class _VistaHabitosState extends ConsumerState<VistaHabitos> {
           ),
         ),
         const SizedBox(height: 6),
-        // Llevarlos a Kosmia (la app de hábitos): se copian y en Kosmia › Traer y llevar › Importar.
+        // Llevarlos a Ethia (la app de hábitos): se copian y en Ethia › Traer y llevar › Importar.
         Align(
           alignment: Alignment.center,
           child: TextButton.icon(
             onPressed: () async {
-              await Clipboard.setData(ClipboardData(text: textoParaKosmia(habitos)));
+              await Clipboard.setData(ClipboardData(text: textoParaEthia(habitos)));
               if (context.mounted) {
                 ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Copiados. En Kosmia: Traer y llevar › Importar.')),
+                  const SnackBar(content: Text('Copiados. En Ethia: Traer y llevar › Importar.')),
                 );
               }
             },
             icon: const Icon(Symbols.ios_share_rounded),
-            label: const Text('Llevar a Kosmia'),
+            label: const Text('Llevar a Ethia'),
           ),
         ),
       ],

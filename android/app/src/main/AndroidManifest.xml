@@ -301,6 +301,15 @@
                 <action android:name="com.nocheconfy.elysium.ORDEN" />
             </intent-filter>
         </receiver>
+        <!-- Entrar en la casa con Elysium Móvil, sin escribir el código (Casa.kt). Exportado: el
+             código solo se acepta de Elysium Móvil y con un id que pidió Glaux; el aviso no trae
+             datos (Glaux vuelve a pedir el código). -->
+        <receiver android:name=".ReceptorCasa" android:exported="true">
+            <intent-filter>
+                <action android:name="com.nocheconfy.elysium.CASA_CODIGO" />
+                <action android:name="com.nocheconfy.elysium.CASA_LISTA" />
+            </intent-filter>
+        </receiver>
         <!-- Al tocar el widget del tiempo: permiso de ubicación y actualizar (invisible). -->
         <activity
             android:name=".widgets.TiempoActivity"
@@ -352,12 +361,15 @@
 
          In particular, this is used by the Flutter engine in io.flutter.plugin.text.ProcessTextPlugin. -->
     <queries>
-        <!-- Kosmia (la app de hábitos): para llevarle los hábitos de Glaux y abrirla. -->
+        <!-- La app de hábitos, para llevarle los hábitos de Glaux y abrirla: Ethia y la Kosmia
+             de antes (la misma app, con su paquete viejo). -->
+        <package android:name="com.nocheconfy.ethia" />
         <package android:name="com.nocheconfy.kosmia" />
         <!-- Las dos Glaux, para la mudanza: la de antes y la nueva. -->
         <package android:name="com.nocheconfy.app_estudios" />
         <package android:name="com.nocheconfy.glaux" />
-        <!-- Elysium Móvil: le mandamos los datos de los widgets (Elysium.kt). -->
+        <!-- Elysium Móvil: le mandamos los datos de los widgets (Elysium.kt), le pedimos el código
+             de la casa y abrimos su «Enlaza tu PC» (Casa.kt). -->
         <package android:name="com.nocheconfy.elysium" />
         <intent>
             <action android:name="android.intent.action.PROCESS_TEXT"/>

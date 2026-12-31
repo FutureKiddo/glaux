@@ -11,10 +11,10 @@ import 'package:qr_flutter/qr_flutter.dart';
 import '../../comunes/componentes.dart';
 import '../../comunes/expresivo.dart';
 import '../../core/formato.dart';
-import '../../core/plataforma.dart';
 import '../../core/reloj.dart';
 import '../../theme/colores_comfy.dart';
 import '../../theme/tema_app.dart';
+import 'casa_elysium.dart';
 import 'castigos.dart';
 import 'eco_provider.dart';
 import 'modelos.dart';
@@ -28,6 +28,12 @@ class EcosistemaPage extends ConsumerStatefulWidget {
 
 class _EcosistemaPageState extends ConsumerState<EcosistemaPage> {
   var _trabajando = false;
+
+  /// Elysium Móvil ha dicho que aún no está en ninguna casa: se ofrece «Enlazar con tu PC».
+  var _sinCasa = false;
+
+  /// Elysium Móvil no ha contestado (una versión sin CASA, sin red...): queda el código de 8 letras.
+  var _sinRespuesta = false;
   CodigoEco? _codigo;
   Timer? _caduca;
   Future<(List<AparatoEco>, String?)>? _aparatos;
@@ -76,10 +82,7 @@ class _EcosistemaPageState extends ConsumerState<EcosistemaPage> {
     }
   }
 
-  String _nombrePorDefecto() {
-    final n = nombreAparato(ladoCorto: MediaQuery.sizeOf(context).shortestSide).split(' ').last;
-    return 'Glaux (${n == 'PC' ? n : n[0].toUpperCase() + n.substring(1)})';
-  }
+  String _nombrePorDefecto() => nombreGlauxPorDefecto(ladoCorto: MediaQuery.sizeOf(context).shortestSide);
 
   Future<void> _empezar({required bool conCodigo}) async {
     final resultado = await showDialog<(String, String)>(
@@ -97,6 +100,74 @@ class _EcosistemaPageState extends ConsumerState<EcosistemaPage> {
       content: Text(conCodigo ? 'Conectado. Ya compartes tus datos con tus otras apps.' : 'Listo. Ahora añade tus otras apps con un código.'),
       persist: false,
     ));
+  }
+
+  /// Entra en la casa de Elysium Móvil (o se pasa a ella) sin escribir el código.
+  Future<void> _entrarConElysium() async {
+    final n = ref.read(ecoProvider.notifier);
+    setState(() => _trabajando = true);
+    ResultadoElysium? r;
+    String? texto;
+    try {
+      r = await n.unirseConElysium(_nombrePorDefecto(), aMano: true);
+    } on ErrorEco catch (e) {
+      texto = e.motivo;
+    } finally {
+      if (mounted) setState(() => _trabajando = false);
+    }
+    if (!mounted) return;
+    setState(() {
+      _sinCasa = r == ResultadoElysium.sinCasa;
+      _sinRespuesta = r == ResultadoElysium.sinRespuesta;
+    });
+    if (r == ResultadoElysium.conectado) {
+      n.escuchar();
+      _cargarAparatos();
+    }
+    texto ??= switch (r) {
+      ResultadoElysium.conectado => 'Conectado. Ya compartes tus datos con tus otras apps.',
+      ResultadoElysium.yaEsta => 'Ya estás en la casa de Elysium Móvil.',
+      ResultadoElysium.espera => 'Elysium Móvil pide esperar un momento. Vuelve a probar en un minuto.',
+      ResultadoElysium.sinRespuesta => 'Elysium Móvil no ha contestado. Ábrelo, mira que tiene internet y vuelve a probar.',
+      ResultadoElysium.rechazado => 'Elysium Móvil no ha dejado entrar a Glaux. Pon al día las dos apps y vuelve a probar.',
+      ResultadoElysium.sinElysium => 'Hace falta Elysium en este móvil.',
+      ResultadoElysium.fallo => ref.read(ecoProvider).error,
+      _ => null,
+    };
+    if (texto != null) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(texto), persist: false));
+    }
+  }
+
+  /// Abre «Enlaza tu PC» en Elysium Móvil.
+  Future<void> _abrirEnlazar() async {
+    final r = await ref.read(ecoProvider.notifier).abrirEnlazar();
+    if (r == 'falta' && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('No se ha podido abrir Elysium Móvil. Ábrelo tú y entra en «Enlaza tu PC».'),
+        persist: false,
+      ));
+    }
+  }
+
+  /// Elysium Móvil está en otra casa: pasarse a la suya, si él quiere.
+  Future<void> _cambiarDeCasa() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        icon: const Icon(Symbols.swap_horiz_rounded),
+        title: const Text('¿Cambiar a la casa de Elysium Móvil?'),
+        content: const Text(
+          'Este Glaux saldrá de su casa de ahora y entrará en la de Elysium Móvil, la de tu PC. '
+          'No se borra nada de Glaux.',
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancelar')),
+          TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('Cambiar')),
+        ],
+      ),
+    );
+    if (ok == true) await _entrarConElysium();
   }
 
   Future<void> _pedirCodigo() async {
@@ -154,6 +225,11 @@ class _EcosistemaPageState extends ConsumerState<EcosistemaPage> {
     final c = context.colores;
     final eco = ref.watch(ecoProvider);
     final castigo = ref.watch(castigoHoyProvider);
+    final porElysium = ref.watch(casaPorElysiumProvider);
+    // Si entra solo (Elysium Móvil avisa con la pantalla abierta), se ven ya sus aparatos.
+    ref.listen(ecoProvider.select((e) => e.conectado), (antes, ahora) {
+      if (ahora && antes == false) _cargarAparatos();
+    });
 
     return ConAurora(
       child: Scaffold(
@@ -194,26 +270,112 @@ class _EcosistemaPageState extends ConsumerState<EcosistemaPage> {
             ),
             const SizedBox(height: 16),
             if (_trabajando) const LinearProgressIndicator(),
-            if (!eco.conectado) ..._sinConectar(eco) else ..._conectado(eco, castigo),
+            if (eco.conectado)
+              ..._conectado(eco, castigo)
+            else if (porElysium)
+              ..._sinConectarConElysium(eco)
+            else
+              ..._sinConectar(eco),
           ],
         ),
       ),
     );
   }
 
+  /// Lo que salió mal la última vez (sin internet, lo quitaron desde otro aparato...).
+  List<Widget> _error(ConexionEco eco) {
+    final c = context.colores;
+    if (eco.error == null) return const [];
+    return [
+      Tarjeta(
+        child: Row(children: [
+          Icon(Symbols.info_rounded, color: c.textoSecundario),
+          const SizedBox(width: 12),
+          Expanded(child: Text(eco.error!, style: context.textos.bodyMedium)),
+        ]),
+      ),
+      const SizedBox(height: 12),
+    ];
+  }
+
+  /// En Android: la casa la enlaza Elysium Móvil, con el QR del PC; Glaux entra solo.
+  List<Widget> _sinConectarConElysium(ConexionEco eco) {
+    final c = context.colores;
+    final listo = ref.watch(elysiumListoProvider).value ?? false;
+    return [
+      ..._error(eco),
+      Tarjeta(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(children: [
+              Icon(Symbols.desktop_windows_rounded, color: c.acentoTexto),
+              const SizedBox(width: 12),
+              Expanded(child: Text('Tu PC', style: context.textos.titleMedium)),
+            ]),
+            const SizedBox(height: 6),
+            Text(
+              !listo
+                  ? 'Para enlazar Glaux con tu PC hace falta Elysium en este móvil.'
+                  : _sinRespuesta
+                      ? 'Elysium Móvil no ha contestado. Si es una versión de antes, actualízalo; mientras, '
+                          'entra con el código de 8 letras que saca Elysium en el PC (Conexiones).'
+                      : _sinCasa
+                      ? 'Elysium Móvil aún no está enlazado con tu PC. Enlázalo allí con el QR que enseña '
+                          'Elysium en el PC: después Glaux entra solo.'
+                      : 'Se enlaza una vez en Elysium Móvil, con el QR que enseña Elysium en el PC. '
+                          'Después Glaux entra solo en tu casa, y tus tareas y tu horario salen en el PC.',
+              style: context.textos.bodySmall!.copyWith(color: c.textoSecundario),
+            ),
+            if (listo) ...[
+              const SizedBox(height: 12),
+              if (_sinCasa)
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    FilledButton.icon(
+                      onPressed: _trabajando ? null : _abrirEnlazar,
+                      icon: const Icon(Symbols.qr_code_scanner_rounded),
+                      label: const Text('Enlazar con tu PC'),
+                    ),
+                    TextButton(
+                      onPressed: _trabajando ? null : _entrarConElysium,
+                      child: const Text('Ya está, entrar'),
+                    ),
+                  ],
+                )
+              else
+                FilledButton.icon(
+                  onPressed: _trabajando ? null : _entrarConElysium,
+                  icon: const Icon(Symbols.link_rounded),
+                  label: const Text('Entrar con Elysium Móvil'),
+                ),
+              // Siempre queda el código a mano: nunca sin forma de entrar.
+              const SizedBox(height: 4),
+              TextButton.icon(
+                onPressed: _trabajando ? null : () => _empezar(conCodigo: true),
+                icon: const Icon(Symbols.password_rounded),
+                label: const Text('Tengo un código'),
+              ),
+            ],
+          ],
+        ),
+      ),
+      const SizedBox(height: 12),
+      Text(
+        'Hace falta internet. Lo que se comparte va a tu casa en el servidor, y solo lo pueden leer tus '
+        'aparatos conectados.',
+        style: context.textos.bodySmall!.copyWith(color: c.textoSecundario),
+      ),
+    ];
+  }
+
   List<Widget> _sinConectar(ConexionEco eco) {
     final c = context.colores;
     return [
-      if (eco.error != null) ...[
-        Tarjeta(
-          child: Row(children: [
-            Icon(Symbols.info_rounded, color: c.textoSecundario),
-            const SizedBox(width: 12),
-            Expanded(child: Text(eco.error!, style: context.textos.bodyMedium)),
-          ]),
-        ),
-        const SizedBox(height: 12),
-      ],
+      ..._error(eco),
       Tarjeta(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -267,6 +429,31 @@ class _EcosistemaPageState extends ConsumerState<EcosistemaPage> {
     final c = context.colores;
     final ultima = eco.ultimaVez;
     return [
+      // ---------- Elysium Móvil está en otra casa ----------
+      if (eco.otraCasa != null) ...[
+        Tarjeta(
+          child: Row(
+            children: [
+              Icon(Symbols.swap_horiz_rounded, color: c.acentoTexto),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Elysium está en otra casa', style: context.textos.titleMedium),
+                    Text(
+                      'Elysium Móvil se ha enlazado con otro PC. Este Glaux sigue en su casa de antes.',
+                      style: context.textos.bodySmall!.copyWith(color: c.textoSecundario),
+                    ),
+                  ],
+                ),
+              ),
+              TextButton(onPressed: _trabajando ? null : _cambiarDeCasa, child: const Text('Cambiar')),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+      ],
       // ---------- Estado ----------
       Tarjeta(
         child: Row(
